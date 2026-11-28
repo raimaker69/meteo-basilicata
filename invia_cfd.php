@@ -125,7 +125,11 @@ try {
 
     $inizializza = static function (string $staz, string $bacino, array $markers) use (&$dati): void {
         if (!isset($dati[$staz])) {
-            $dati[$staz] = ['bacino' => $bacino];
+            $dati[$staz] = [
+                'nome'     => $staz,
+                'stazione' => $staz,
+                'bacino'   => $bacino,
+            ];
             if (isset($markers[$staz])) {
                 $dati[$staz]['lat'] = $markers[$staz]['lat'];
                 $dati[$staz]['lon'] = $markers[$staz]['lon'];
