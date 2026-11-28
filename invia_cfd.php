@@ -16,8 +16,49 @@ $urls = [
 function scaricaComeChrome(string $url): string
 {
     $ultimoErrore = 'Errore sconosciuto';
-    for ($tentativo = 1; $tentativo  (float) $match[2],
-                'lon' => (float) $match[3],
+    $binari = ['curl_chrome116', 'curl_chrome110', 'curl_chrome104', 'curl-impersonate-chrome', 'curl'];
+    $eseguibile = 'curl';
+
+    foreach ($binari as $bin) {
+        $check = trim((string) shell_exec("command -v $bin 2>/dev/null"));
+        if ($check !== '') {
+            $eseguibile = $check;
+            break;
+        }
+    }
+
+    for ($tentativo = 1; $tentativo <= 3; $tentativo++) {
+        $cmd = escapeshellcmd($eseguibile) . ' -sS -L --compressed --max-time 30 '
+             . '-H ' . escapeshellarg('Referer: https://regione.basilicata.it') . ' '
+             . escapeshellarg($url) . ' 2>&1';
+
+        $output = [];
+        $codice = 0;
+        exec($cmd, $output, $codice);
+        $corpo = implode("\n", $output);
+
+        if ($codice === 0 && $corpo !== '' && str_contains($corpo, 'rilevazioni-body')) {
+            return $corpo;
+        }
+
+        $ultimoErrore = "Exit $codice - " . substr($corpo, 0, 150);
+        if ($tentativo < 3) {
+            sleep(2);
+        }
+    }
+
+    throw new RuntimeException("Download fallito per $url ($ultimoErrore)");
+}
+
+function estraiDatiDaJs(string $js): array
+{
+    $markers = [];
+    if (preg_match_all("/L\.marker\(\s*\[\s*([0-9.-]+)\s*,\s*([0-9.-]+)\s*\].*?bindPopup\(\s*'([^']+)'/s", $js, $matches, PREG_SET_ORDER)) {
+        foreach ($matches as $match) {
+            $nomeStazione = trim(strip_tags(str_replace("\\'", "'", $match[3])));
+            $markers[$nomeStazione] = [
+                'lat' => (float) $match[1],
+                'lon' => (float) $match[2],
             ];
         }
     }
@@ -77,7 +118,7 @@ function gradiInDirezione(string $v): ?string
     $indice = (int) round((fmod($gradi, 360.0) + 360.0) / 22.5) % 16;
     return $punti[$indice];
 }
-// FINE PARTE 1
+
 try {
     $dati = [];
     $avvisi = [];
