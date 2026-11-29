@@ -185,7 +185,7 @@ try {
         $avvisi[] = 'VV: ' . $e->getMessage();
     }
 
-    // 4. PRECIPITAZIONI (st=P) - Priorita a Pioggia cumulata dalle 00:00
+    // 4. PRECIPITAZIONI (st=P) - Cumulata mobile 24h (priorita a Precipitazioni cumulate per freq. 15 min)
     try {
         $resP = estraiDatiDaJs(scaricaComeChrome($urls['P']));
         foreach ($resP['righe'] as [$staz, $bac, $sens, $val, $ora]) {
@@ -193,9 +193,10 @@ try {
             $inizializza($staz, $bac, $resP['markers']);
             if (stripos($sens, 'cumulat') !== false) {
                 $dati[$staz]['RAIN'] = pulisciNum($val);
-                $dati[$staz]['RAIN_TIPO'] = 'cumulata';
+                $dati[$staz]['RAIN_TIPO'] = '24h';
+                $dati[$staz]['RAIN_SRC'] = 'cumulata_24h';
                 $dati[$staz]['ora_dato'] ??= $ora;
-            } elseif ((stripos($sens, 'Pioggia 24 ore') !== false || stripos($sens, '24 ore') !== false) && ($dati[$staz]['RAIN_TIPO'] ?? '') !== 'cumulata') {
+            } elseif ((stripos($sens, 'Pioggia 24 ore') !== false || stripos($sens, '24 ore') !== false) && ($dati[$staz]['RAIN_SRC'] ?? '') !== 'cumulata_24h') {
                 $dati[$staz]['RAIN'] = pulisciNum($val);
                 $dati[$staz]['RAIN_TIPO'] = '24h';
                 $dati[$staz]['ora_dato'] ??= $ora;
