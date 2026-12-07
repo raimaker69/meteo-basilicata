@@ -4,8 +4,8 @@ declare(strict_types=1);
 const DESTINAZIONE_ALSIA_URL = 'https://retestazionimeteo' . '.altervista.org/alsia_basilicata/ricevi_alsia.php';
 const API_SECRET             = 'CambiaQuestaChiaveSegreta2026!';
 
-const GEOJSON_ALSIA_URL = 'https://alsia.it';
-const XML_ALSIA_BASE    = 'https://alsia.it';
+const GEOJSON_ALSIA_URL = 'https://www.alsia.it' . '/sit/mappaStazioni/data/stazioni_meteo.geojson';
+const XML_ALSIA_BASE    = 'https://www.alsia.it' . '/Sal/XmlServices?tipologia=1&source_code=';
 
 function httpGet(string $url): string
 {
@@ -15,7 +15,7 @@ function httpGet(string $url): string
         CURLOPT_FOLLOWLOCATION => true,
         CURLOPT_TIMEOUT        => 25,
         CURLOPT_USERAGENT      => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0 Safari/537.36',
-        CURLOPT_REFERER        => 'https://alsia.it',
+         CURLOPT_REFERER        => 'https://www.alsia.it' . '/sit/mappaStazioni/',
     ]);
     $res = curl_exec($ch);
     $err = curl_error($ch);
