@@ -26,3 +26,6 @@ jobs:
 
       - name: Esegui invia_cfd.php
         run: php invia_cfd.php
+        
+      - name: Esegui invia_alsia.php
+        run: php invia_alsia.php
