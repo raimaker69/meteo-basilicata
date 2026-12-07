@@ -37,7 +37,7 @@ function httpPostVuoto(string $url): ?string
             'Accept: application/xml, text/xml, */*; q=0.01',
             'Content-Length: 0',
             'Origin: https://alsia.it',
-            'Referer: https://alsia.it',
+            'Referer: https://www.alsia.it' . '/sit/mappaStazioni/',
         ],
         CURLOPT_TIMEOUT        => 20,
         CURLOPT_USERAGENT      => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0 Safari/537.36',
