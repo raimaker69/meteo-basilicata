@@ -9,7 +9,7 @@ const ECOWITT_COOKIE   = 'lang_var=en-us; ousaite_language=english; ousaite_from
 
 function scaricaMappaEcowitt(string $cookie): array
 {
-    $url = 'https://ecowitt.net';
+     $url = 'https://ecowitt.net' . '/index/get_geojson_data';
 
     $postParams = [
         'deviceid'       => '287715',
