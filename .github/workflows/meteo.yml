@@ -29,5 +29,6 @@ jobs:
         
       - name: Esegui invia_alsia.php
         run: php invia_alsia.php
-     - name: Esegui invia_ecowitt.php
+        
+       - name: Esegui invia_ecowitt.php
         run: php invia_ecowitt.php
