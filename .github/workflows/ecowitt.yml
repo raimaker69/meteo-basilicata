@@ -22,6 +22,7 @@ jobs:
           sudo docker cp temp_curl:/usr/local/bin/curl_chrome116 /usr/local/bin/
           sudo docker cp temp_curl:/usr/local/bin/curl-impersonate-chrome /usr/local/bin/
           sudo docker cp temp_curl:/usr/local/lib/libcurl-impersonate-chrome.so /usr/local/lib/
+          sudo sed -i 's/ash/sh/g' /usr/local/bin/curl_chrome116
           sudo ldconfig
           docker rm temp_curl
 
