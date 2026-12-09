@@ -4,88 +4,135 @@ declare(strict_types=1);
 const DESTINAZIONE_URL = 'https://retestazionimeteo' . '.altervista.org/ecowitt_mappa/ricevi_ecowitt.php';
 const API_SECRET       = 'CambiaQuestaChiaveSegreta2026!';
 
-// Puoi metterlo qui oppure nei Secrets di GitHub Actions come ECOWITT_COOKIE
-const ECOWITT_COOKIE   = '_ga=GA1.1.1044615146.1773339198; _gcl_au=1.1.1741400483.1791486030; lang_var=en-us; ousaite_language=english; ousaite_unit_cookie_1=1; ousaite_unit_cookie_2=3; ousaite_unit_cookie_3=7; ousaite_unit_cookie_4=12; ousaite_unit_cookie_5=16; ousaite_unit_cookie_10=24; acw_tc=2ff62ea117968410071241024e7bd638f9383ad2c3d5a3475940874b3c; cdn_sec_tc=2ff62ea117968410071241024e7bd638f9383ad2c3d5a3475940874b3c; ousaite_frompath=auth; _ga_5S7H0SR6SK=GS2.1.s1796843025$o39$g1$t1796843040$j45$l0$h1699547397; ousaite_session=7p0bv0tltuvfu9mj2r20h9qvv9asagjo; ousaite_loginstatus=1';
+// Credenziali lette dai Secrets di GitHub Actions
+const ECOWITT_EMAIL    = 'retestazionimeteo@gmail.com';
+const ECOWITT_PASSWORD = 'rai69eco';
 
-
-function scaricaMappaEcowitt(string $cookie): array
+function scaricaMappaEcowitt(string $email, string $password): array
 {
-     $url = 'https://ecowitt.net' . '/index/get_geojson_data';
-
-    $postParams = [
-        'deviceid'       => '287715',
-        'lngsw'          => '15.140755678306486',
-        'latsw'          => '39.30063009608327',
-        'lngne'          => '17.02950769200092',
-        'latne'          => '41.66758924296401',
-        'zoom'           => '8',
-        'type'           => '1',
-        'temp'           => 'select',
-        'wind'           => 'select',
-        'pressure'       => 'select',
-        'pm25'           => 'reject',
-        'humidity'       => 'select',
-        'solarradiation' => 'reject',
-        'hourlyrainin'   => 'reject',
-        'dailyrainin'    => 'select',
-        'weeklyrainin'   => 'reject',
-        'monthlyrainin'  => 'reject',
-        'yearlyrainin'   => 'reject',
-        'last24hrainin'  => 'reject',
-        'lightning_num'  => 'reject',
-        'windgustmph'    => 'select',
-    ];
-
-    $binari = ['curl_chrome116', 'curl_chrome110', 'curl_chrome104', 'curl-impersonate-chrome', 'curl'];
-    $eseguibile = 'curl';
-
-    foreach ($binari as $bin) {
-        $check = trim((string) shell_exec("command -v $bin 2>/dev/null"));
-        if ($check !== '') {
-            $eseguibile = $check;
-            break;
-        }
+    if ($email === '' || $password === '') {
+        throw new RuntimeException('Credenziali Ecowitt mancanti (imposta ECOWITT_EMAIL e ECOWITT_PASSWORD nei Secrets di GitHub).');
     }
 
-    $ultimoErrore = 'Errore sconosciuto';
+    $cookieFile = sys_get_temp_dir() . '/ecowitt_cookie_' . uniqid('', true) . '.txt';
+    $userAgent  = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
-    for ($tentativo = 1; $tentativo <= 3; $tentativo++) {
-        $cmd = escapeshellcmd($eseguibile) . ' -sS -L --compressed --max-time 30 '
-             . '-X POST '
-             . '-H ' . escapeshellarg('Accept: application/json, text/plain, */*') . ' '
-             . '-H ' . escapeshellarg('Content-Type: application/x-www-form-urlencoded;charset=UTF-8') . ' '
-             . '-H ' . escapeshellarg('Origin: https://ecowitt.net') . ' '
-             . '-H ' . escapeshellarg('Referer: https://ecowitt.net') . ' '
-             . '-H ' . escapeshellarg('Cookie: ' . $cookie) . ' '
-             . '--data ' . escapeshellarg(http_build_query($postParams)) . ' '
-             . escapeshellarg($url) . ' 2>&1';
+    try {
+        // 1. LOGIN AUTOMATICO SU ECOWITT
+        $ch = curl_init('https://ecowitt.net');
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => http_build_query([
+                'account'  => $email,
+                'password' => $password,
+            ]),
+            CURLOPT_COOKIEJAR      => $cookieFile,
+            CURLOPT_COOKIEFILE     => $cookieFile,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_ENCODING       => '',
+            CURLOPT_TIMEOUT        => 30,
+            CURLOPT_HTTPHEADER     => [
+                'Accept: application/json, text/plain, */*',
+                'Content-Type: application/x-www-form-urlencoded',
+                'Origin: https://ecowitt.net',
+                'Referer: https://ecowitt.net',
+                'User-Agent: ' . $userAgent,
+            ],
+        ]);
+        $loginResp = curl_exec($ch);
+        $loginErr  = curl_error($ch);
+        curl_close($ch);
 
-        $output = [];
-        $codice = 0;
-        exec($cmd, $output, $codice);
-        $corpo = implode("\n", $output);
+        if ($loginResp === false) {
+            throw new RuntimeException('Errore cURL durante il login Ecowitt: ' . $loginErr);
+        }
 
-        if ($codice === 0 && $corpo !== '') {
-            $json = json_decode($corpo, true);
-            if (is_array($json) && ($json['errcode'] ?? '') === '0' && isset($json['data_meter']['features'])) {
-                return $json['data_meter']['features'];
+        $loginJson = json_decode($loginResp, true);
+        if (!is_array($loginJson) || (string) ($loginJson['errcode'] ?? '') !== '0') {
+            throw new RuntimeException('Login Ecowitt rifiutato: ' . substr($loginResp, 0, 200));
+        }
+
+        // Imposta unità metriche (°C, km/h, hPa, mm) sui cookie della sessione
+        $metricCookies = "lang_var=en-us; ousaite_language=english; ousaite_unit_cookie_1=1; ousaite_unit_cookie_2=3; ousaite_unit_cookie_3=7; ousaite_unit_cookie_4=12; ousaite_unit_cookie_5=16; ousaite_unit_cookie_10=24";
+
+        // 2. SCARICA I DATI DELLA MAPPA PUBBLICA (BASILICATA)
+        $postParams = [
+            'deviceid'       => '287715',
+            'lngsw'          => '15.140755678306486',
+            'latsw'          => '39.30063009608327',
+            'lngne'          => '17.02950769200092',
+            'latne'          => '41.66758924296401',
+            'zoom'           => '8',
+            'type'           => '1',
+            'temp'           => 'select',
+            'wind'           => 'select',
+            'pressure'       => 'select',
+            'pm25'           => 'reject',
+            'humidity'       => 'select',
+            'solarradiation' => 'reject',
+            'hourlyrainin'   => 'reject',
+            'dailyrainin'    => 'select',
+            'weeklyrainin'   => 'reject',
+            'monthlyrainin'  => 'reject',
+            'yearlyrainin'   => 'reject',
+            'last24hrainin'  => 'reject',
+            'lightning_num'  => 'reject',
+            'windgustmph'    => 'select',
+        ];
+
+        $ultimoErrore = 'Errore sconosciuto';
+        for ($tentativo = 1; $tentativo <= 3; $tentativo++) {
+            $ch = curl_init('https://ecowitt.net');
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST           => true,
+                CURLOPT_POSTFIELDS     => http_build_query($postParams),
+                CURLOPT_COOKIEFILE     => $cookieFile,
+                CURLOPT_COOKIEJAR      => $cookieFile,
+                CURLOPT_COOKIE         => $metricCookies,
+                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_ENCODING       => '',
+                CURLOPT_TIMEOUT        => 30,
+                CURLOPT_HTTPHEADER     => [
+                    'Accept: application/json, text/plain, */*',
+                    'Content-Type: application/x-www-form-urlencoded;charset=UTF-8',
+                    'Origin: https://ecowitt.net',
+                    'Referer: https://ecowitt.net',
+                    'User-Agent: ' . $userAgent,
+                ],
+            ]);
+            $corpo = curl_exec($ch);
+            $err   = curl_error($ch);
+            curl_close($ch);
+
+            if ($corpo !== false && $corpo !== '') {
+                $json = json_decode($corpo, true);
+                if (is_array($json) && (string) ($json['errcode'] ?? '') === '0' && isset($json['data_meter']['features'])) {
+                    return $json['data_meter']['features'];
+                }
+                $ultimoErrore = 'Risposta mappa non valida: ' . substr($corpo, 0, 200);
+            } else {
+                $ultimoErrore = 'Errore cURL mappa: ' . $err;
             }
-            $ultimoErrore = 'JSON non valido o sessione scaduta: ' . substr($corpo, 0, 180);
-        } else {
-            $ultimoErrore = "Exit $codice - " . substr($corpo, 0, 180);
+
+            if ($tentativo < 3) {
+                sleep(2);
+            }
         }
 
-        if ($tentativo < 3) {
-            sleep(2);
+        throw new RuntimeException("Download mappa Ecowitt fallito ($ultimoErrore)");
+    } finally {
+        if (is_file($cookieFile)) {
+            @unlink($cookieFile);
         }
     }
-
-    throw new RuntimeException("Download Ecowitt fallito ($ultimoErrore)");
 }
 
 try {
-    $cookie = getenv('ECOWITT_COOKIE') ?: ECOWITT_COOKIE;
-    $features = scaricaMappaEcowitt($cookie);
+    $email    = getenv('ECOWITT_EMAIL') ?: ECOWITT_EMAIL;
+    $password = getenv('ECOWITT_PASSWORD') ?: ECOWITT_PASSWORD;
+    $features = scaricaMappaEcowitt($email, $password);
 
     $dati = [];
     foreach ($features as $f) {
