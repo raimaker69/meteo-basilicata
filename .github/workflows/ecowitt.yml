@@ -1,6 +1,8 @@
-name: Test Manuale Ecowitt
+name: Aggiorna Dati Ecowitt
 
 on:
+  schedule:
+    - cron: '*/15 * * * *'
   workflow_dispatch:
 
 jobs:
