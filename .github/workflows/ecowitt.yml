@@ -17,4 +17,8 @@ jobs:
           extensions: curl, json
 
       - name: Esegui invia_ecowitt.php
+        env:
+          ECOWITT_EMAIL: ${{ secrets.ECOWITT_EMAIL }}
+          ECOWITT_PASSWORD: ${{ secrets.ECOWITT_PASSWORD }}
         run: php invia_ecowitt.php
+
