@@ -28,7 +28,7 @@ function scaricaMappaEcowitt(string $email, string $password): array
     $curlBin    = trovaCurlChrome();
     $cookieFile = sys_get_temp_dir() . '/ecowitt_cookie_' . uniqid('', true) . '.txt';
     $loginUrl   = 'https://www.ecowitt' . '.net/user/site/login';
-    $mapUrl     = 'https://www.ecowitt' . '.net/index/get_map_data';
+    $mapUrl     = 'https://www.ecowitt' . '.net/index/get_geojson_data';
     $originUrl  = 'https://www.ecowitt' . '.net';
 
     try {
@@ -71,7 +71,7 @@ function scaricaMappaEcowitt(string $email, string $password): array
 
         // 2. SCARICA TUTTE LE STAZIONI PUBBLICHE NEL RIQUADRO DELLA BASILICATA
         $postParams = [
-            'deviceid'       => '',
+            'deviceid'       => '0',
             'lngsw'          => '15.140755678306486',
             'latsw'          => '39.30063009608327',
             'lngne'          => '17.02950769200092',
@@ -102,7 +102,7 @@ function scaricaMappaEcowitt(string $email, string $password): array
                 . '-b ' . escapeshellarg($cookieFile) . ' '
                 . '-c ' . escapeshellarg($cookieFile) . ' '
                 . '-H ' . escapeshellarg('Accept: application/json, text/plain, */*') . ' '
-                . '-H ' . escapeshellarg('Content-Type: application/x-www-form-urlencoded;charset=UTF-8') . ' '
+                . '-H ' . escapeshellarg('Content-Type: application/x-www-form-urlencoded') . ' '
                 . '-H ' . escapeshellarg('Origin: ' . $originUrl) . ' '
                 . '-H ' . escapeshellarg('Referer: ' . $originUrl . '/home/map') . ' '
                 . '--data ' . escapeshellarg(http_build_query($postParams)) . ' '
@@ -115,10 +115,18 @@ function scaricaMappaEcowitt(string $email, string $password): array
 
             if ($codMap === 0 && $corpo !== '') {
                 $json = json_decode($corpo, true);
-                if (is_array($json) && (string) ($json['errcode'] ?? '') === '0' && isset($json['data_meter']['features'])) {
-                    return $json['data_meter']['features'];
+                if (is_array($json)) {
+                    if (isset($json['data_meter']['features']) && is_array($json['data_meter']['features'])) {
+                        return $json['data_meter']['features'];
+                    }
+                    if (isset($json['features']) && is_array($json['features'])) {
+                        return $json['features'];
+                    }
+                    if (isset($json['data']['features']) && is_array($json['data']['features'])) {
+                        return $json['data']['features'];
+                    }
                 }
-                $ultimoErrore = 'Risposta mappa non valida: ' . substr($corpo, 0, 200);
+                $ultimoErrore = 'Risposta mappa non valida: ' . substr($corpo, 0, 300);
             } else {
                 $ultimoErrore = "Exit $codMap - " . substr($corpo, 0, 200);
             }
