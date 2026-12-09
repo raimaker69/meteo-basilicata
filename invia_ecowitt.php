@@ -4,22 +4,25 @@ declare(strict_types=1);
 const DESTINAZIONE_URL = 'https://retestazionimeteo' . '.altervista.org/ecowitt_mappa/ricevi_ecowitt.php';
 const API_SECRET       = 'CambiaQuestaChiaveSegreta2026!';
 
-// Credenziali lette dai Secrets di GitHub Actions
+// Credenziali lette dai Secrets di GitHub Actions (ECOWITT_EMAIL e ECOWITT_PASSWORD)
 const ECOWITT_EMAIL    = 'retestazionimeteo@gmail.com';
 const ECOWITT_PASSWORD = 'rai69eco';
 
 function scaricaMappaEcowitt(string $email, string $password): array
 {
     if ($email === '' || $password === '') {
-        throw new RuntimeException('Credenziali Ecowitt mancanti (imposta ECOWITT_EMAIL e ECOWITT_PASSWORD nei Secrets di GitHub).');
+        throw new RuntimeException('Credenziali Ecowitt mancanti nei Secrets di GitHub.');
     }
 
     $cookieFile = sys_get_temp_dir() . '/ecowitt_cookie_' . uniqid('', true) . '.txt';
     $userAgent  = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+    $loginUrl   = 'https://www.ecowitt' . '.net/user/site/login';
+    $mapUrl     = 'https://www.ecowitt' . '.net/index/get_map_data';
+    $originUrl  = 'https://www.ecowitt' . '.net';
 
     try {
         // 1. LOGIN AUTOMATICO SU ECOWITT
-        $ch = curl_init('https://ecowitt.net');
+        $ch = curl_init($loginUrl);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_POST           => true,
@@ -35,8 +38,8 @@ function scaricaMappaEcowitt(string $email, string $password): array
             CURLOPT_HTTPHEADER     => [
                 'Accept: application/json, text/plain, */*',
                 'Content-Type: application/x-www-form-urlencoded',
-                'Origin: https://ecowitt.net',
-                'Referer: https://ecowitt.net',
+                'Origin: ' . $originUrl,
+                'Referer: ' . $originUrl . '/home/login',
                 'User-Agent: ' . $userAgent,
             ],
         ]);
@@ -45,7 +48,7 @@ function scaricaMappaEcowitt(string $email, string $password): array
         curl_close($ch);
 
         if ($loginResp === false) {
-            throw new RuntimeException('Errore cURL durante il login Ecowitt: ' . $loginErr);
+            throw new RuntimeException('Errore cURL login: ' . $loginErr);
         }
 
         $loginJson = json_decode($loginResp, true);
@@ -53,10 +56,10 @@ function scaricaMappaEcowitt(string $email, string $password): array
             throw new RuntimeException('Login Ecowitt rifiutato: ' . substr($loginResp, 0, 200));
         }
 
-        // Imposta unità metriche (°C, km/h, hPa, mm) sui cookie della sessione
+        // Imposta unità metriche (°C, km/h, hPa, mm)
         $metricCookies = "lang_var=en-us; ousaite_language=english; ousaite_unit_cookie_1=1; ousaite_unit_cookie_2=3; ousaite_unit_cookie_3=7; ousaite_unit_cookie_4=12; ousaite_unit_cookie_5=16; ousaite_unit_cookie_10=24";
 
-        // 2. SCARICA I DATI DELLA MAPPA PUBBLICA (BASILICATA)
+        // 2. SCARICA I DATI DELLA MAPPA (BASILICATA)
         $postParams = [
             'deviceid'       => '287715',
             'lngsw'          => '15.140755678306486',
@@ -83,7 +86,7 @@ function scaricaMappaEcowitt(string $email, string $password): array
 
         $ultimoErrore = 'Errore sconosciuto';
         for ($tentativo = 1; $tentativo <= 3; $tentativo++) {
-            $ch = curl_init('https://ecowitt.net');
+            $ch = curl_init($mapUrl);
             curl_setopt_array($ch, [
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_POST           => true,
@@ -97,8 +100,8 @@ function scaricaMappaEcowitt(string $email, string $password): array
                 CURLOPT_HTTPHEADER     => [
                     'Accept: application/json, text/plain, */*',
                     'Content-Type: application/x-www-form-urlencoded;charset=UTF-8',
-                    'Origin: https://ecowitt.net',
-                    'Referer: https://ecowitt.net',
+                    'Origin: ' . $originUrl,
+                    'Referer: ' . $originUrl . '/home/index',
                     'User-Agent: ' . $userAgent,
                 ],
             ]);
