@@ -57,9 +57,21 @@ function scaricaMappaEcowitt(string $email, string $password): array
             throw new RuntimeException('Login Ecowitt rifiutato: ' . substr($loginResp, 0, 200));
         }
 
-        // 2. SCARICA I DATI DELLA MAPPA (BASILICATA)
+        // Aggiunge le unità metriche (°C, km/h, hPa, mm) nel file cookie senza cancellare la sessione di login
+        $extraCookies = "\n"
+            . ".ecowitt.net\tTRUE\t/\tFALSE\t0\tlang_var\ten-us\n"
+            . ".ecowitt.net\tTRUE\t/\tFALSE\t0\tousaite_language\tenglish\n"
+            . ".ecowitt.net\tTRUE\t/\tFALSE\t0\tousaite_unit_cookie_1\t1\n"
+            . ".ecowitt.net\tTRUE\t/\tFALSE\t0\tousaite_unit_cookie_2\t3\n"
+            . ".ecowitt.net\tTRUE\t/\tFALSE\t0\tousaite_unit_cookie_3\t7\n"
+            . ".ecowitt.net\tTRUE\t/\tFALSE\t0\tousaite_unit_cookie_4\t12\n"
+            . ".ecowitt.net\tTRUE\t/\tFALSE\t0\tousaite_unit_cookie_5\t16\n"
+            . ".ecowitt.net\tTRUE\t/\tFALSE\t0\tousaite_unit_cookie_10\t24\n";
+        file_put_contents($cookieFile, $extraCookies, FILE_APPEND);
+
+        // 2. SCARICA TUTTE LE STAZIONI PUBBLICHE NEL RIQUADRO DELLA BASILICATA
         $postParams = [
-            'deviceid' => '',
+            'deviceid'       => '',
             'lngsw'          => '15.140755678306486',
             'latsw'          => '39.30063009608327',
             'lngne'          => '17.02950769200092',
@@ -82,8 +94,7 @@ function scaricaMappaEcowitt(string $email, string $password): array
             'windgustmph'    => 'select',
         ];
 
-        $metricCookies = 'lang_var=en-us; ousaite_language=english; ousaite_unit_cookie_1=1; ousaite_unit_cookie_2=3; ousaite_unit_cookie_3=7; ousaite_unit_cookie_4=12; ousaite_unit_cookie_5=16; ousaite_unit_cookie_10=24';
-        $ultimoErrore  = 'Errore sconosciuto';
+        $ultimoErrore = 'Errore sconosciuto';
 
         for ($tentativo = 1; $tentativo <= 2; $tentativo++) {
             $cmdMap = escapeshellcmd($curlBin) . ' -sS -L --compressed --connect-timeout 10 --max-time 25 '
@@ -93,8 +104,7 @@ function scaricaMappaEcowitt(string $email, string $password): array
                 . '-H ' . escapeshellarg('Accept: application/json, text/plain, */*') . ' '
                 . '-H ' . escapeshellarg('Content-Type: application/x-www-form-urlencoded;charset=UTF-8') . ' '
                 . '-H ' . escapeshellarg('Origin: ' . $originUrl) . ' '
-                . '-H ' . escapeshellarg('Referer: ' . $originUrl . '/home/index') . ' '
-                . '-H ' . escapeshellarg('Cookie: ' . $metricCookies) . ' '
+                . '-H ' . escapeshellarg('Referer: ' . $originUrl . '/home/map') . ' '
                 . '--data ' . escapeshellarg(http_build_query($postParams)) . ' '
                 . escapeshellarg($mapUrl) . ' 2>&1';
 
