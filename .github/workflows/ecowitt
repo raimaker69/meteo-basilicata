@@ -1,0 +1,20 @@
+name: Test Manuale Ecowitt
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test-ecowitt:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: curl, json
+
+      - name: Esegui invia_ecowitt.php
+        run: php invia_ecowitt.php
