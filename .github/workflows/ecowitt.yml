@@ -24,3 +24,4 @@ jobs:
             -e ECOWITT_PASSWORD \
             lwthiker/curl-impersonate:0.6-chrome \
             sh -c "apk add --no-cache php82 php82-curl php82-json >/dev/null && php82 invia_ecowitt.php"
+
