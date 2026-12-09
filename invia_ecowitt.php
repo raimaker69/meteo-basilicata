@@ -57,18 +57,6 @@ function scaricaMappaEcowitt(string $email, string $password): array
             throw new RuntimeException('Login Ecowitt rifiutato: ' . substr($loginResp, 0, 200));
         }
 
-        // Aggiunge le unità metriche (°C, km/h, hPa, mm) nel file cookie senza cancellare la sessione di login
-        $extraCookies = "\n"
-            . ".ecowitt.net\tTRUE\t/\tFALSE\t0\tlang_var\ten-us\n"
-            . ".ecowitt.net\tTRUE\t/\tFALSE\t0\tousaite_language\tenglish\n"
-            . ".ecowitt.net\tTRUE\t/\tFALSE\t0\tousaite_unit_cookie_1\t1\n"
-            . ".ecowitt.net\tTRUE\t/\tFALSE\t0\tousaite_unit_cookie_2\t3\n"
-            . ".ecowitt.net\tTRUE\t/\tFALSE\t0\tousaite_unit_cookie_3\t7\n"
-            . ".ecowitt.net\tTRUE\t/\tFALSE\t0\tousaite_unit_cookie_4\t12\n"
-            . ".ecowitt.net\tTRUE\t/\tFALSE\t0\tousaite_unit_cookie_5\t16\n"
-            . ".ecowitt.net\tTRUE\t/\tFALSE\t0\tousaite_unit_cookie_10\t24\n";
-        file_put_contents($cookieFile, $extraCookies, FILE_APPEND);
-
         // 2. SCARICA TUTTE LE STAZIONI PUBBLICHE NEL RIQUADRO DELLA BASILICATA
         $postParams = [
             'deviceid'       => '0',
@@ -149,6 +137,11 @@ try {
     $password = getenv('ECOWITT_PASSWORD') ?: ECOWITT_PASSWORD;
     $features = scaricaMappaEcowitt($email, $password);
 
+    // Stampa la prima stazione nel log di GitHub per verificare i campi
+    if (!empty($features[0]['properties'])) {
+        echo "Esempio prima stazione raw: " . json_encode($features[0]['properties']) . "\n";
+    }
+
     $dati      = [];
     $nomiUsati = [];
 
@@ -163,7 +156,6 @@ try {
             continue;
         }
 
-        // Evita errori Duplicate entry sul vincolo UNIQUE uk_nome_stazione di MySQL
         $nomeChiave = strtolower($nome);
         if ($nomeChiave === 'ecowitt' || isset($nomiUsati[$nomeChiave])) {
             $nome       = $nome . ' #' . $id;
@@ -171,11 +163,18 @@ try {
         }
         $nomiUsati[$nomeChiave] = true;
 
-        $t    = (isset($props['temp_v']) && is_numeric($props['temp_v'])) ? round((float) $props['temp_v'], 1) : null;
-        $ur   = (isset($props['humidity_v']) && is_numeric($props['humidity_v'])) ? round((float) $props['humidity_v'], 1) : null;
-        $wind = (isset($props['wind_v']) && is_numeric($props['wind_v'])) ? round((float) $props['wind_v'], 1) : null;
-        $pr   = (isset($props['pressure_v']) && is_numeric($props['pressure_v'])) ? round((float) $props['pressure_v'], 1) : null;
-        $rain = (isset($props['dailyrainin_v']) && is_numeric($props['dailyrainin_v'])) ? round((float) $props['dailyrainin_v'], 2) : null;
+        // Ecowitt invia i dati raw in unità imperiali (°F, mph, inHg, pollici) -> conversione in metriche
+        $tRaw    = $props['temp_v'] ?? ($props['tempf_v'] ?? null);
+        $urRaw   = $props['humidity_v'] ?? ($props['humidity'] ?? null);
+        $windRaw = $props['wind_v'] ?? ($props['windspeedmph_v'] ?? null);
+        $prRaw   = $props['pressure_v'] ?? ($props['baromrelin_v'] ?? null);
+        $rainRaw = $props['dailyrainin_v'] ?? ($props['rain_v'] ?? null);
+
+        $t    = (is_numeric($tRaw)) ? round(((float) $tRaw - 32.0) * 5.0 / 9.0, 1) : null;
+        $ur   = (is_numeric($urRaw)) ? round((float) $urRaw, 0) : null;
+        $wind = (is_numeric($windRaw)) ? round((float) $windRaw * 1.60934, 1) : null;
+        $pr   = (is_numeric($prRaw)) ? round((float) $prRaw * 33.8639, 1) : null;
+        $rain = (is_numeric($rainRaw)) ? round((float) $rainRaw * 25.4, 1) : null;
 
         if ($t === null && $ur === null && $wind === null && $pr === null && $rain === null) {
             continue;
