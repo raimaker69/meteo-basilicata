@@ -59,7 +59,7 @@ function scaricaMappaEcowitt(string $email, string $password): array
 
         // 2. SCARICA I DATI DELLA MAPPA (BASILICATA)
         $postParams = [
-            'deviceid'       => '287715',
+            'deviceid' => '',
             'lngsw'          => '15.140755678306486',
             'latsw'          => '39.30063009608327',
             'lngne'          => '17.02950769200092',
