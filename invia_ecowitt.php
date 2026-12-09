@@ -149,7 +149,9 @@ try {
     $password = getenv('ECOWITT_PASSWORD') ?: ECOWITT_PASSWORD;
     $features = scaricaMappaEcowitt($email, $password);
 
-    $dati = [];
+    $dati     = [];
+    $nomiUsati = [];
+
     foreach ($features as $f) {
         $props  = $f['properties'] ?? [];
         $coords = $f['geometry']['coordinates'] ?? [];
@@ -160,6 +162,14 @@ try {
         if ($id <= 0 || $nome === '') {
             continue;
         }
+
+        // Evita errori Duplicate entry sul vincolo UNIQUE uk_nome_stazione di MySQL
+        $nomeChiave = mb_strtolower($nome);
+        if ($nomeChiave === 'ecowitt' || isset($nomiUsati[$nomeChiave])) {
+            $nome = $nome . ' #' . $id;
+            $nomeChiave = mb_strtolower($nome);
+        }
+        $nomiUsati[$nomeChiave] = true;
 
         $t    = (isset($props['temp_v']) && is_numeric($props['temp_v'])) ? round((float) $props['temp_v'], 1) : null;
         $ur   = (isset($props['humidity_v']) && is_numeric($props['humidity_v'])) ? round((float) $props['humidity_v'], 1) : null;
