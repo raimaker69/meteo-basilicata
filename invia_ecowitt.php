@@ -4,9 +4,20 @@ declare(strict_types=1);
 const DESTINAZIONE_URL = 'https://retestazionimeteo' . '.altervista.org/ecowitt_mappa/ricevi_ecowitt.php';
 const API_SECRET       = 'CambiaQuestaChiaveSegreta2026!';
 
-// Credenziali lette dai Secrets di GitHub Actions (ECOWITT_EMAIL e ECOWITT_PASSWORD)
-const ECOWITT_EMAIL    = 'retestazionimeteo@gmail.com';
-const ECOWITT_PASSWORD = 'rai69eco';
+const ECOWITT_EMAIL    = '';
+const ECOWITT_PASSWORD = '';
+
+function trovaCurlChrome(): string
+{
+    $binari = ['curl_chrome116', 'curl_chrome110', 'curl_chrome104', 'curl-impersonate-chrome', 'curl'];
+    foreach ($binari as $bin) {
+        $check = trim((string) shell_exec("command -v $bin 2>/dev/null"));
+        if ($check !== '') {
+            return $check;
+        }
+    }
+    return 'curl';
+}
 
 function scaricaMappaEcowitt(string $email, string $password): array
 {
@@ -14,50 +25,37 @@ function scaricaMappaEcowitt(string $email, string $password): array
         throw new RuntimeException('Credenziali Ecowitt mancanti nei Secrets di GitHub.');
     }
 
+    $curlBin    = trovaCurlChrome();
     $cookieFile = sys_get_temp_dir() . '/ecowitt_cookie_' . uniqid('', true) . '.txt';
-    $userAgent  = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
     $loginUrl   = 'https://www.ecowitt' . '.net/user/site/login';
     $mapUrl     = 'https://www.ecowitt' . '.net/index/get_map_data';
     $originUrl  = 'https://www.ecowitt' . '.net';
 
     try {
-        // 1. LOGIN AUTOMATICO SU ECOWITT
-        $ch = curl_init($loginUrl);
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => http_build_query([
+        // 1. LOGIN AUTOMATICO TRAMITE CURL CHROME
+        $cmdLogin = escapeshellcmd($curlBin) . ' -sS -L --compressed --connect-timeout 10 --max-time 20 '
+            . '-X POST '
+            . '-c ' . escapeshellarg($cookieFile) . ' '
+            . '-b ' . escapeshellarg($cookieFile) . ' '
+            . '-H ' . escapeshellarg('Accept: application/json, text/plain, */*') . ' '
+            . '-H ' . escapeshellarg('Content-Type: application/x-www-form-urlencoded') . ' '
+            . '-H ' . escapeshellarg('Origin: ' . $originUrl) . ' '
+            . '-H ' . escapeshellarg('Referer: ' . $originUrl . '/home/login') . ' '
+            . '--data ' . escapeshellarg(http_build_query([
                 'account'  => $email,
                 'password' => $password,
-            ]),
-            CURLOPT_COOKIEJAR      => $cookieFile,
-            CURLOPT_COOKIEFILE     => $cookieFile,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_ENCODING       => '',
-            CURLOPT_TIMEOUT        => 30,
-            CURLOPT_HTTPHEADER     => [
-                'Accept: application/json, text/plain, */*',
-                'Content-Type: application/x-www-form-urlencoded',
-                'Origin: ' . $originUrl,
-                'Referer: ' . $originUrl . '/home/login',
-                'User-Agent: ' . $userAgent,
-            ],
-        ]);
-        $loginResp = curl_exec($ch);
-        $loginErr  = curl_error($ch);
-        curl_close($ch);
+            ])) . ' '
+            . escapeshellarg($loginUrl) . ' 2>&1';
 
-        if ($loginResp === false) {
-            throw new RuntimeException('Errore cURL login: ' . $loginErr);
-        }
+        $outLogin = [];
+        $codLogin = 0;
+        exec($cmdLogin, $outLogin, $codLogin);
+        $loginResp = implode("\n", $outLogin);
 
         $loginJson = json_decode($loginResp, true);
         if (!is_array($loginJson) || (string) ($loginJson['errcode'] ?? '') !== '0') {
             throw new RuntimeException('Login Ecowitt rifiutato: ' . substr($loginResp, 0, 200));
         }
-
-        // Imposta unità metriche (°C, km/h, hPa, mm)
-        $metricCookies = "lang_var=en-us; ousaite_language=english; ousaite_unit_cookie_1=1; ousaite_unit_cookie_2=3; ousaite_unit_cookie_3=7; ousaite_unit_cookie_4=12; ousaite_unit_cookie_5=16; ousaite_unit_cookie_10=24";
 
         // 2. SCARICA I DATI DELLA MAPPA (BASILICATA)
         $postParams = [
@@ -84,42 +82,38 @@ function scaricaMappaEcowitt(string $email, string $password): array
             'windgustmph'    => 'select',
         ];
 
-        $ultimoErrore = 'Errore sconosciuto';
-        for ($tentativo = 1; $tentativo <= 3; $tentativo++) {
-            $ch = curl_init($mapUrl);
-            curl_setopt_array($ch, [
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_POST           => true,
-                CURLOPT_POSTFIELDS     => http_build_query($postParams),
-                CURLOPT_COOKIEFILE     => $cookieFile,
-                CURLOPT_COOKIEJAR      => $cookieFile,
-                CURLOPT_COOKIE         => $metricCookies,
-                CURLOPT_FOLLOWLOCATION => true,
-                CURLOPT_ENCODING       => '',
-                CURLOPT_TIMEOUT        => 30,
-                CURLOPT_HTTPHEADER     => [
-                    'Accept: application/json, text/plain, */*',
-                    'Content-Type: application/x-www-form-urlencoded;charset=UTF-8',
-                    'Origin: ' . $originUrl,
-                    'Referer: ' . $originUrl . '/home/index',
-                    'User-Agent: ' . $userAgent,
-                ],
-            ]);
-            $corpo = curl_exec($ch);
-            $err   = curl_error($ch);
-            curl_close($ch);
+        $metricCookies = 'lang_var=en-us; ousaite_language=english; ousaite_unit_cookie_1=1; ousaite_unit_cookie_2=3; ousaite_unit_cookie_3=7; ousaite_unit_cookie_4=12; ousaite_unit_cookie_5=16; ousaite_unit_cookie_10=24';
+        $ultimoErrore  = 'Errore sconosciuto';
 
-            if ($corpo !== false && $corpo !== '') {
+        for ($tentativo = 1; $tentativo <= 2; $tentativo++) {
+            $cmdMap = escapeshellcmd($curlBin) . ' -sS -L --compressed --connect-timeout 10 --max-time 25 '
+                . '-X POST '
+                . '-b ' . escapeshellarg($cookieFile) . ' '
+                . '-c ' . escapeshellarg($cookieFile) . ' '
+                . '-H ' . escapeshellarg('Accept: application/json, text/plain, */*') . ' '
+                . '-H ' . escapeshellarg('Content-Type: application/x-www-form-urlencoded;charset=UTF-8') . ' '
+                . '-H ' . escapeshellarg('Origin: ' . $originUrl) . ' '
+                . '-H ' . escapeshellarg('Referer: ' . $originUrl . '/home/index') . ' '
+                . '-H ' . escapeshellarg('Cookie: ' . $metricCookies) . ' '
+                . '--data ' . escapeshellarg(http_build_query($postParams)) . ' '
+                . escapeshellarg($mapUrl) . ' 2>&1';
+
+            $outMap = [];
+            $codMap = 0;
+            exec($cmdMap, $outMap, $codMap);
+            $corpo = implode("\n", $outMap);
+
+            if ($codMap === 0 && $corpo !== '') {
                 $json = json_decode($corpo, true);
                 if (is_array($json) && (string) ($json['errcode'] ?? '') === '0' && isset($json['data_meter']['features'])) {
                     return $json['data_meter']['features'];
                 }
                 $ultimoErrore = 'Risposta mappa non valida: ' . substr($corpo, 0, 200);
             } else {
-                $ultimoErrore = 'Errore cURL mappa: ' . $err;
+                $ultimoErrore = "Exit $codMap - " . substr($corpo, 0, 200);
             }
 
-            if ($tentativo < 3) {
+            if ($tentativo < 2) {
                 sleep(2);
             }
         }
@@ -192,7 +186,8 @@ try {
                 'Content-Type: application/json',
                 'X-API-KEY: ' . API_SECRET,
             ],
-            CURLOPT_TIMEOUT        => 30,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT        => 25,
         ]);
         $risposta = curl_exec($ch);
         if ($risposta !== false) {
