@@ -5,7 +5,8 @@ const DESTINAZIONE_URL = 'https://retestazionimeteo' . '.altervista.org/ecowitt_
 const API_SECRET       = 'CambiaQuestaChiaveSegreta2026!';
 
 // Puoi metterlo qui oppure nei Secrets di GitHub Actions come ECOWITT_COOKIE
-const ECOWITT_COOKIE   = 'lang_var=en-us; ousaite_language=english; ousaite_frompath=auth; ousaite_unit_cookie_1=1; ousaite_unit_cookie_2=3; ousaite_unit_cookie_3=7; ousaite_unit_cookie_4=12; ousaite_unit_cookie_5=16; ousaite_unit_cookie_10=24; acw_tc=2ff62e9b17967669746018370ed36295b00c8460efbf78ebbb2b0fdb7b; cdn_sec_tc=2ff62e9b17967669746018370ed36295b00c8460efbf78ebbb2b0fdb7b; ousaite_session=f01972vi55ub4ec295fqfi5tsod3pod4; ousaite_loginstatus=1';
+const ECOWITT_COOKIE   = '_ga=GA1.1.1044615146.1773339198; _gcl_au=1.1.1741400483.1791486030; lang_var=en-us; ousaite_language=english; ousaite_unit_cookie_1=1; ousaite_unit_cookie_2=3; ousaite_unit_cookie_3=7; ousaite_unit_cookie_4=12; ousaite_unit_cookie_5=16; ousaite_unit_cookie_10=24; acw_tc=2ff62ea117968410071241024e7bd638f9383ad2c3d5a3475940874b3c; cdn_sec_tc=2ff62ea117968410071241024e7bd638f9383ad2c3d5a3475940874b3c; ousaite_frompath=auth; _ga_5S7H0SR6SK=GS2.1.s1796843025$o39$g1$t1796843040$j45$l0$h1699547397; ousaite_session=7p0bv0tltuvfu9mj2r20h9qvv9asagjo; ousaite_loginstatus=1';
+
 
 function scaricaMappaEcowitt(string $cookie): array
 {
