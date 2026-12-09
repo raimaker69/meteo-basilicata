@@ -122,13 +122,13 @@ function scaricaTuttiSensoriEcowitt(string $email, string $password): array
             throw new RuntimeException('Login Ecowitt rifiutato: ' . substr($loginResp, 0, 200));
         }
 
-        // 2. SCARICA LE 5 VARIABILI UNA PER VOLTA COME FA IL MENU A TENDINA DEL SITO
-        $sensori = ['temp', 'humidity', 'wind', 'pressure', 'dailyrainin'];
+        // 2. SCARICA LE 5 VARIABILI UNA PER VOLTA
+        $sensori   = ['temp', 'humidity', 'wind', 'pressure', 'dailyrainin'];
         $risultati = [];
 
         foreach ($sensori as $s) {
             $risultati[$s] = eseguiChiamataMappa($curlBin, $cookieFile, $mapUrl, $originUrl, $s);
-            usleep(300000); // 0.3s di pausa per non sovraccaricare Ecowitt
+            usleep(300000);
         }
 
         return $risultati;
@@ -138,10 +138,9 @@ function scaricaTuttiSensoriEcowitt(string $email, string $password): array
         }
     }
 }
-
 try {
-    $email    = getenv('ECOWITT_EMAIL') ?: ECOWITT_EMAIL;
-    $password = getenv('ECOWITT_PASSWORD') ?: ECOWITT_PASSWORD;
+    $email     = getenv('ECOWITT_EMAIL') ?: ECOWITT_EMAIL;
+    $password  = getenv('ECOWITT_PASSWORD') ?: ECOWITT_PASSWORD;
     $risultati = scaricaTuttiSensoriEcowitt($email, $password);
 
     $dati      = [];
@@ -212,7 +211,15 @@ try {
         $id = $inizializzaStazione($f);
         if ($id === null) continue;
         $props = $f['properties'] ?? [];
-        $val   = $props['wind_v'] ?? ($props['wind'] ?? null);
+        $val   = $props['wind_v'] ?? ($props['windspeed_v'] ?? ($props['windspeedmph_v'] ?? ($props['wind'] ?? null)));
+        if (!is_numeric($val)) {
+            foreach ($props as $k => $v) {
+                if ($k !== 't_v' && str_ends_with((string) $k, '_v') && is_numeric($v)) {
+                    $val = $v;
+                    break;
+                }
+            }
+        }
         if (is_numeric($val)) {
             $dati[$id]['WIND'] = round((float) $val * 1.60934, 1);
         }
@@ -223,7 +230,15 @@ try {
         $id = $inizializzaStazione($f);
         if ($id === null) continue;
         $props = $f['properties'] ?? [];
-        $val   = $props['pressure_v'] ?? ($props['pressure'] ?? null);
+        $val   = $props['pressure_v'] ?? ($props['rel_pressure_v'] ?? ($props['baromrel_v'] ?? ($props['baromrelin_v'] ?? ($props['pressure'] ?? null))));
+        if (!is_numeric($val)) {
+            foreach ($props as $k => $v) {
+                if ($k !== 't_v' && str_ends_with((string) $k, '_v') && is_numeric($v)) {
+                    $val = $v;
+                    break;
+                }
+            }
+        }
         if (is_numeric($val)) {
             $dati[$id]['PR'] = round((float) $val * 33.8639, 1);
         }
@@ -257,7 +272,7 @@ try {
             CURLOPT_POSTFIELDS     => $payloadJson,
             CURLOPT_HTTPHEADER     => [
                 'Content-Type: application/json',
-'X-API-KEY: ' . API_SECRET,
+                'X-API-KEY: ' . API_SECRET,
             ],
             CURLOPT_CONNECTTIMEOUT => 10,
             CURLOPT_TIMEOUT        => 25,
