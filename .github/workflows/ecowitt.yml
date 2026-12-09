@@ -16,12 +16,14 @@ jobs:
           php-version: '8.2'
           extensions: curl, json
 
-      - name: Installa curl-impersonate
+      - name: Copia curl-impersonate da Docker
         run: |
-          wget -q https://github.com
-          tar -xzf curl-impersonate-v0.6.1.x86_64-linux-gnu.tar.gz
-          sudo mv curl_chrome* curl-impersonate-chrome /usr/local/bin/
-          rm -f curl-impersonate-v0.6.1.x86_64-linux-gnu.tar.gz
+          docker create --name temp_curl lwthiker/curl-impersonate:0.6-chrome
+          sudo docker cp temp_curl:/usr/local/bin/curl_chrome116 /usr/local/bin/
+          sudo docker cp temp_curl:/usr/local/bin/curl-impersonate-chrome /usr/local/bin/
+          sudo docker cp temp_curl:/usr/local/lib/libcurl-impersonate-chrome.so /usr/local/lib/
+          sudo ldconfig
+          docker rm temp_curl
 
       - name: Esegui invia_ecowitt.php
         env:
