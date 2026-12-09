@@ -10,24 +10,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.2'
-          extensions: curl, json
-
-      - name: Copia curl-impersonate da Docker
-        run: |
-          docker create --name temp_curl lwthiker/curl-impersonate:0.6-chrome
-          sudo docker cp temp_curl:/usr/local/bin/curl_chrome116 /usr/local/bin/
-          sudo docker cp temp_curl:/usr/local/bin/curl-impersonate-chrome /usr/local/bin/
-          sudo docker cp temp_curl:/usr/local/lib/libcurl-impersonate-chrome.so /usr/local/lib/
-          sudo sed -i 's/ash/sh/g' /usr/local/bin/curl_chrome116
-          sudo ldconfig
-          docker rm temp_curl
-
-      - name: Esegui invia_ecowitt.php
+      - name: Esegui invia_ecowitt.php con curl-impersonate
         env:
           ECOWITT_EMAIL: ${{ secrets.ECOWITT_EMAIL }}
           ECOWITT_PASSWORD: ${{ secrets.ECOWITT_PASSWORD }}
-        run: php invia_ecowitt.php
+        run: |
+          docker run --rm \
+            -v "$PWD:/app" \
+            -w /app \
+            -e ECOWITT_EMAIL \
+            -e ECOWITT_PASSWORD \
+            lwthiker/curl-impersonate:0.6-chrome \
+            sh -c "apk add --no-cache php82 php82-curl php82-json >/dev/null && php82 invia_ecowitt.php"
