@@ -149,7 +149,7 @@ try {
     $password = getenv('ECOWITT_PASSWORD') ?: ECOWITT_PASSWORD;
     $features = scaricaMappaEcowitt($email, $password);
 
-    $dati     = [];
+    $dati      = [];
     $nomiUsati = [];
 
     foreach ($features as $f) {
@@ -164,10 +164,10 @@ try {
         }
 
         // Evita errori Duplicate entry sul vincolo UNIQUE uk_nome_stazione di MySQL
-        $nomeChiave = mb_strtolower($nome);
+        $nomeChiave = strtolower($nome);
         if ($nomeChiave === 'ecowitt' || isset($nomiUsati[$nomeChiave])) {
-            $nome = $nome . ' #' . $id;
-            $nomeChiave = mb_strtolower($nome);
+            $nome       = $nome . ' #' . $id;
+            $nomeChiave = strtolower($nome);
         }
         $nomiUsati[$nomeChiave] = true;
 
