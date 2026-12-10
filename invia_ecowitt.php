@@ -1,143 +1,3 @@
-<?php
-declare(strict_types=1);
-
-const DESTINAZIONE_URL = 'https://retestazionimeteo' . '.altervista.org/ecowitt_mappa/ricevi_ecowitt.php';
-const API_SECRET       = 'CambiaQuestaChiaveSegreta2026!';
-
-const ECOWITT_EMAIL    = '';
-const ECOWITT_PASSWORD = '';
-
-function trovaCurlChrome(): string
-{
-    $binari = ['curl_chrome116', 'curl_chrome110', 'curl_chrome104', 'curl-impersonate-chrome', 'curl'];
-    foreach ($binari as $bin) {
-        $check = trim((string) shell_exec("command -v $bin 2>/dev/null"));
-        if ($check !== '') {
-            return $check;
-        }
-    }
-    return 'curl';
-}
-
-function eseguiChiamataMappa(string $curlBin, string $cookieFile, string $mapUrl, string $originUrl, string $campoAttivo): array
-{
-    $postParams = [
-        'deviceid'       => '0',
-        'lngsw'          => '15.140755678306486',
-        'latsw'          => '39.30063009608327',
-        'lngne'          => '17.02950769200092',
-        'latne'          => '41.66758924296401',
-        'zoom'           => '8',
-        'type'           => '1',
-        'temp'           => ($campoAttivo === 'temp') ? 'select' : 'reject',
-        'wind'           => ($campoAttivo === 'wind') ? 'select' : 'reject',
-        'pressure'       => ($campoAttivo === 'pressure') ? 'select' : 'reject',
-        'pm25'           => 'reject',
-        'humidity'       => ($campoAttivo === 'humidity') ? 'select' : 'reject',
-        'solarradiation' => 'reject',
-        'hourlyrainin'   => 'reject',
-        'dailyrainin'    => ($campoAttivo === 'dailyrainin') ? 'select' : 'reject',
-        'weeklyrainin'   => 'reject',
-        'monthlyrainin'  => 'reject',
-        'yearlyrainin'   => 'reject',
-        'last24hrainin'  => 'reject',
-        'lightning_num'  => 'reject',
-        'windgustmph'    => 'reject',
-    ];
-
-    for ($tentativo = 1; $tentativo <= 2; $tentativo++) {
-        $cmdMap = escapeshellcmd($curlBin) . ' -sS -L --compressed --connect-timeout 10 --max-time 20 '
-            . '-X POST '
-            . '-b ' . escapeshellarg($cookieFile) . ' '
-            . '-c ' . escapeshellarg($cookieFile) . ' '
-            . '-H ' . escapeshellarg('Accept: application/json, text/plain, */*') . ' '
-            . '-H ' . escapeshellarg('Content-Type: application/x-www-form-urlencoded') . ' '
-            . '-H ' . escapeshellarg('Origin: ' . $originUrl) . ' '
-            . '-H ' . escapeshellarg('Referer: ' . $originUrl . '/home/map') . ' '
-            . '--data ' . escapeshellarg(http_build_query($postParams)) . ' '
-            . escapeshellarg($mapUrl) . ' 2>&1';
-
-        $outMap = [];
-        $codMap = 0;
-        exec($cmdMap, $outMap, $codMap);
-        $corpo = implode("\n", $outMap);
-
-        if ($codMap === 0 && $corpo !== '') {
-            $json = json_decode($corpo, true);
-            if (is_array($json)) {
-                if (isset($json['data_meter']['features']) && is_array($json['data_meter']['features'])) {
-                    return $json['data_meter']['features'];
-                }
-                if (isset($json['features']) && is_array($json['features'])) {
-                    return $json['features'];
-                }
-                if (isset($json['data']['features']) && is_array($json['data']['features'])) {
-                    return $json['data']['features'];
-                }
-            }
-        }
-        if ($tentativo < 2) {
-            usleep(500000);
-        }
-    }
-
-    return [];
-}
-
-function scaricaTuttiSensoriEcowitt(string $email, string $password): array
-{
-    if ($email === '' || $password === '') {
-        throw new RuntimeException('Credenziali Ecowitt mancanti nei Secrets di GitHub.');
-    }
-
-    $curlBin    = trovaCurlChrome();
-    $cookieFile = sys_get_temp_dir() . '/ecowitt_cookie_' . uniqid('', true) . '.txt';
-    $loginUrl   = 'https://www.ecowitt' . '.net/user/site/login';
-    $mapUrl     = 'https://www.ecowitt' . '.net/index/get_geojson_data';
-    $originUrl  = 'https://www.ecowitt' . '.net';
-
-    try {
-        // 1. LOGIN AUTOMATICO
-        $cmdLogin = escapeshellcmd($curlBin) . ' -sS -L --compressed --connect-timeout 10 --max-time 20 '
-            . '-X POST '
-            . '-c ' . escapeshellarg($cookieFile) . ' '
-            . '-b ' . escapeshellarg($cookieFile) . ' '
-            . '-H ' . escapeshellarg('Accept: application/json, text/plain, */*') . ' '
-            . '-H ' . escapeshellarg('Content-Type: application/x-www-form-urlencoded') . ' '
-            . '-H ' . escapeshellarg('Origin: ' . $originUrl) . ' '
-            . '-H ' . escapeshellarg('Referer: ' . $originUrl . '/home/login') . ' '
-            . '--data ' . escapeshellarg(http_build_query([
-                'account'  => $email,
-                'password' => $password,
-            ])) . ' '
-            . escapeshellarg($loginUrl) . ' 2>&1';
-
-        $outLogin = [];
-        $codLogin = 0;
-        exec($cmdLogin, $outLogin, $codLogin);
-        $loginResp = implode("\n", $outLogin);
-
-        $loginJson = json_decode($loginResp, true);
-        if (!is_array($loginJson) || (string) ($loginJson['errcode'] ?? '') !== '0') {
-            throw new RuntimeException('Login Ecowitt rifiutato: ' . substr($loginResp, 0, 200));
-        }
-
-        // 2. SCARICA LE 5 VARIABILI UNA PER VOLTA
-        $sensori   = ['temp', 'humidity', 'wind', 'pressure', 'dailyrainin'];
-        $risultati = [];
-
-        foreach ($sensori as $s) {
-            $risultati[$s] = eseguiChiamataMappa($curlBin, $cookieFile, $mapUrl, $originUrl, $s);
-            usleep(300000);
-        }
-
-        return $risultati;
-    } finally {
-        if (is_file($cookieFile)) {
-            @unlink($cookieFile);
-        }
-    }
-}
 try {
     $email     = getenv('ECOWITT_EMAIL') ?: ECOWITT_EMAIL;
     $password  = getenv('ECOWITT_PASSWORD') ?: ECOWITT_PASSWORD;
@@ -184,7 +44,7 @@ try {
         return $id;
     };
 
-        // 1. TEMPERATURA (converte solo se Ecowitt la manda in °F, altrimenti prende °C diretti)
+    // 1. TEMPERATURA (converte solo se Ecowitt la manda in °F, altrimenti prende °C diretti)
     foreach ($risultati['temp'] as $f) {
         $id = $inizializzaStazione($f);
         if ($id === null) continue;
@@ -274,7 +134,6 @@ try {
             $dati[$id]['RAIN'] = round($num, 1);
         }
     }
-
 
     if (empty($dati)) {
         throw new RuntimeException('Nessuna stazione valida estratta dalla mappa Ecowitt.');
