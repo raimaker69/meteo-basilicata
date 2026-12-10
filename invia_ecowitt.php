@@ -184,14 +184,19 @@ try {
         return $id;
     };
 
-    // 1. TEMPERATURA (°F -> °C)
+        // 1. TEMPERATURA (converte solo se Ecowitt la manda in °F, altrimenti prende °C diretti)
     foreach ($risultati['temp'] as $f) {
         $id = $inizializzaStazione($f);
         if ($id === null) continue;
         $props = $f['properties'] ?? [];
         $val   = $props['temp_v'] ?? null;
+        $unita = (string) ($props['temp_u'] ?? '');
         if (is_numeric($val)) {
-            $dati[$id]['T'] = round(((float) $val - 32.0) * 5.0 / 9.0, 1);
+            $num = (float) $val;
+            if (str_contains($unita, 'F') || str_contains($unita, '℉')) {
+                $num = ($num - 32.0) * 5.0 / 9.0;
+            }
+            $dati[$id]['T'] = round($num, 1);
         }
     }
 
@@ -206,7 +211,7 @@ try {
         }
     }
 
-    // 3. VENTO (mph -> km/h)
+    // 3. VENTO (già in km/h, converte solo se arriva in mph)
     foreach ($risultati['wind'] as $f) {
         $id = $inizializzaStazione($f);
         if ($id === null) continue;
@@ -221,11 +226,16 @@ try {
             }
         }
         if (is_numeric($val)) {
-            $dati[$id]['WIND'] = round((float) $val * 1.60934, 1);
+            $num   = (float) $val;
+            $unita = strtolower((string) ($props['wind_u'] ?? ''));
+            if (str_contains($unita, 'mph')) {
+                $num *= 1.60934;
+            }
+            $dati[$id]['WIND'] = round($num, 1);
         }
     }
 
-    // 4. PRESSIONE (inHg -> hPa)
+    // 4. PRESSIONE (già in hPa, converte solo se arriva in inHg)
     foreach ($risultati['pressure'] as $f) {
         $id = $inizializzaStazione($f);
         if ($id === null) continue;
@@ -240,20 +250,31 @@ try {
             }
         }
         if (is_numeric($val)) {
-            $dati[$id]['PR'] = round((float) $val * 33.8639, 1);
+            $num   = (float) $val;
+            $unita = strtolower((string) ($props['pressure_u'] ?? ''));
+            if (str_contains($unita, 'inhg') || $num < 100) {
+                $num *= 33.8639;
+            }
+            $dati[$id]['PR'] = round($num, 1);
         }
     }
 
-    // 5. PIOGGIA GIORNALIERA (in -> mm)
+    // 5. PIOGGIA GIORNALIERA (già in mm, converte solo se arriva in pollici)
     foreach ($risultati['dailyrainin'] as $f) {
         $id = $inizializzaStazione($f);
         if ($id === null) continue;
         $props = $f['properties'] ?? [];
         $val   = $props['dailyrainin_v'] ?? ($props['dailyrainin'] ?? null);
         if (is_numeric($val)) {
-            $dati[$id]['RAIN'] = round((float) $val * 25.4, 1);
+            $num   = (float) $val;
+            $unita = strtolower((string) ($props['dailyrainin_u'] ?? ($props['rain_u'] ?? '')));
+            if (str_contains($unita, 'in')) {
+                $num *= 25.4;
+            }
+            $dati[$id]['RAIN'] = round($num, 1);
         }
     }
+
 
     if (empty($dati)) {
         throw new RuntimeException('Nessuna stazione valida estratta dalla mappa Ecowitt.');
