@@ -39,7 +39,7 @@ function siglaProvincia(string $nomeProv): string
 
 function trovaComuneDaCoordinate(float $lat, float $lon): ?array
 {
-    $url = 'https://api.bigdatacloud' . ".net/data/reverse-geocode-client?latitude={$lat}&longitude={$lon}&localityLanguage=it";
+    $url = 'https://api.bigdatacloud' . '.net/data/reverse-geocode-client' . "?latitude={$lat}&longitude={$lon}&localityLanguage=it";
 
     $ch = curl_init($url);
     curl_setopt_array($ch, [
@@ -56,7 +56,7 @@ function trovaComuneDaCoordinate(float $lat, float $lon): ?array
     if ($resp !== false && $resp !== '') {
         $json = json_decode($resp, true);
         if (is_array($json)) {
-            $comune = $json['city'] ?: ($json['locality'] ?: null);
+            $comune = !empty($json['city']) ? $json['city'] : (!empty($json['locality']) ? $json['locality'] : null);
             $prov   = '';
 
             if (!empty($json['localityInfo']['administrative']) && is_array($json['localityInfo']['administrative'])) {
@@ -341,7 +341,7 @@ try {
         throw new RuntimeException('Nessuna stazione valida estratta dalla mappa Ecowitt.');
     }
 
-    // 6. CHIEDE AD ALTERVISTA QUALI STAZIONI NON HANNO ANCORA IL COMUNE E LO RICAVA (max 40 per giro)
+    // 6. CHIEDE AD ALTERVISTA QUALI STAZIONI NON HANNO ANCORA IL COMUNE E LO RICAVA (max 50 per giro)
     $chCheck = curl_init(DESTINAZIONE_URL . '?solo_mancanti=1');
     curl_setopt_array($chCheck, [
         CURLOPT_RETURNTRANSFER => true,
@@ -362,7 +362,7 @@ try {
 
     $comuniRisolti = 0;
     foreach ($dati as $id => &$st) {
-        if ($comuniRisolti >= 40) break;
+        if ($comuniRisolti >= 50) break;
         if (isset($idsSenzaComune[$id]) && $st['lat'] !== null && $st['lon'] !== null) {
             $infoGeo = trovaComuneDaCoordinate((float) $st['lat'], (float) $st['lon']);
             if ($infoGeo !== null) {
