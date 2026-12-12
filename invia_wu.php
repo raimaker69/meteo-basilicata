@@ -56,10 +56,10 @@ try {
     $tStartMs  = $tStartSec * 1000;
     $tEndMs    = ($tStartSec + 900) * 1000;
 
-    // Griglia estesa (Basilicata + Puglia + Campania + Calabria settentrionale)
+    // Griglia completa Basilicata (da Vulture/Potenza/Lagonegro fino a Matera/Murge/Ionio)
     $tasselli = [];
-    for ($x = 1110; $x <= 1122; $x++) {
-        for ($y = 766; $y <= 777; $y++) {
+    for ($x = 1100; $x <= 1118; $x++) {
+        for ($y = 765; $y <= 778; $y++) {
             $tasselli[] = [$x, $y];
         }
     }
