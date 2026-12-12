@@ -8,7 +8,7 @@ const WU_MAP_API_KEY   = 'f6d2efe5720d47ea92efe5720df7eaa8';
 function scaricaGrigliaWu(array $tasselli, int $lod, int $tStartMs, int $tEndMs): array
 {
     $tutteLeFeatures = [];
-    $blocchi = array_chunk($tasselli, 15); // 15 richieste parallele alla volta
+    $blocchi = array_chunk($tasselli, 15);
 
     foreach ($blocchi as $blocco) {
         $mh = curl_multi_init();
@@ -111,29 +111,6 @@ try {
         }
     }
 
-    foreach ($tasselli as [$x, $y]) {
-        $features = scaricaTasselloWu($x, $y, 12, $tStartMs, $tEndMs);
-
-        foreach ($features as $f) {
-            $id    = trim((string) ($f['id'] ?? ''));
-            $props = $f['properties'] ?? [];
-
-            if ($id === '' || ($props['type'] ?? '') !== 'PWS') {
-                continue;
-            }
-
-            $validTime = (int) ($props['validTime'] ?? 0);
-
-            // Tiene solo il rilevamento più recente per ogni stazione
-            if (!isset($miglioriPerStazione[$id]) || $validTime > $miglioriPerStazione[$id]['validTime']) {
-                $miglioriPerStazione[$id] = [
-                    'validTime' => $validTime,
-                    'feature'   => $f,
-                ];
-            }
-        }
-    }
-
     $dati = [];
 
     foreach ($miglioriPerStazione as $id => $item) {
@@ -146,7 +123,6 @@ try {
             ? "$localita ($id)"
             : $id;
 
-        // Conversioni da unità USA a unità metriche
         $t    = (isset($props['tempf']) && is_numeric($props['tempf'])) ? round(((float) $props['tempf'] - 32) * 5 / 9, 1) : null;
         $dp   = (isset($props['dewptf']) && is_numeric($props['dewptf'])) ? round(((float) $props['dewptf'] - 32) * 5 / 9, 1) : null;
         $ur   = (isset($props['humidity']) && is_numeric($props['humidity'])) ? round((float) $props['humidity'], 1) : null;
