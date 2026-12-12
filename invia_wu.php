@@ -53,7 +53,7 @@ function gradiInDirezione(mixed $gradi): ?string
 try {
         // Finestra temporale allineata al quarto d'ora (900 secondi = 15 minuti), come nel browser
     $nowSec   = time();
-    $tEndSec  = (int) (floor($nowSec / 900) * 900);
+    $tEndSec  = (int) (ceil($nowSec / 900) * 900);
     $tStartMs = ($tEndSec - 900) * 1000;
     $tEndMs   = $tEndSec * 1000;
 
