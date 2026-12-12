@@ -28,9 +28,11 @@ function scaricaTasselloWu(int $x, int $y, int $lod, int $tStartMs, int $tEndMs)
         ],
     ]);
 
-    $corpo = curl_exec($ch);
+   $corpo = curl_exec($ch);
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
+
+    echo "URL: $url | HTTP: $httpCode | Body: " . substr((string)$corpo, 0, 150) . "\n";
 
     if ($corpo === false || $httpCode !== 200) {
         return [];
