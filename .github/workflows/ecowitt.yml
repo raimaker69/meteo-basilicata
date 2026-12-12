@@ -1,27 +1,34 @@
-name: Aggiorna Dati Ecowitt
+name: Aggiorna Meteo Ecowitt
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '4-59/15 * * * *'
   workflow_dispatch:
 
 jobs:
-  test-ecowitt:
+  aggiorna_ecowitt:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Checkout repository
+      - name: Scarica repository
         uses: actions/checkout@v4
 
-      - name: Esegui invia_ecowitt.php con curl-impersonate
-        env:
-          ECOWITT_EMAIL: ${{ secrets.ECOWITT_EMAIL }}
-          ECOWITT_PASSWORD: ${{ secrets.ECOWITT_PASSWORD }}
+      - name: Installa curl-impersonate (firma Chrome)
         run: |
-          docker run --rm \
-            -v "$PWD:/app" \
-            -w /app \
-            -e ECOWITT_EMAIL \
-            -e ECOWITT_PASSWORD \
-            lwthiker/curl-impersonate:0.6-chrome \
-            sh -c "apk add --no-cache php82 php82-curl php82-json >/dev/null && php82 invia_ecowitt.php"
+          URL="https://github.com""/lwthiker/curl-impersonate/releases/download/v0.6.1/curl-impersonate-v0.6.1.x86_64-linux-gnu.tar.gz"
+          wget -q "$URL" -O curl.tar.gz
+          sudo tar -xzf curl.tar.gz -C /usr/local/bin/
+
+      - name: Configura PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: curl, mbstring
+
+      - name: Esegui invia_ecowitt.php
+        env:
+          ECOWITT_USER: ${{ secrets.ECOWITT_USER }}
+          ECOWITT_PASS: ${{ secrets.ECOWITT_PASS }}
+        run: php invia_ecowitt.php
+
 
