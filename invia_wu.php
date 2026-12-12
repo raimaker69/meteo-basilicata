@@ -7,7 +7,7 @@ const WU_MAP_API_KEY   = 'f6d2efe5720d47ea92efe5720df7eaa8';
 
 function scaricaTasselloWu(int $x, int $y, int $lod, int $tStartMs, int $tEndMs): array
 {
-    $url = 'https://weather.com' . '/v2/vector-api/products/614/features?'
+  $url = 'https://api.' . 'weather.com' . '/v2/vector-api/products/614/features?'
          . 'time=' . $tStartMs . '-' . $tEndMs . ':5'
          . '&x=' . $x
          . '&y=' . $y
