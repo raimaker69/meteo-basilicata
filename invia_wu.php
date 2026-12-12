@@ -5,65 +5,39 @@ const DESTINAZIONE_URL = 'https://retestazionimeteo' . '.altervista.org/wu_basil
 const API_SECRET       = 'CambiaQuestaChiaveSegreta2026!';
 const WU_MAP_API_KEY   = 'f6d2efe5720d47ea92efe5720df7eaa8';
 
-function scaricaGrigliaWu(array $tasselli, int $lod, int $tStartMs, int $tEndMs): array
+function scaricaTasselloWu(int $x, int $y, int $lod, int $tStartMs, int $tEndMs): array
 {
-    $tutteLeFeatures = [];
-    $blocchi = array_chunk($tasselli, 15);
+    $url = 'https://api.' . 'weather.com' . '/v2/vector-api/products/614/features?'
+         . 'time=' . $tStartMs . '-' . $tEndMs . ':5'
+         . '&x=' . $x
+         . '&y=' . $y
+         . '&lod=' . $lod
+         . '&apiKey=' . WU_MAP_API_KEY
+         . '&tile-size=512'
+         . '&declutter=true';
 
-    foreach ($blocchi as $blocco) {
-        $mh = curl_multi_init();
-        $handles = [];
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_ENCODING       => '',
+        CURLOPT_TIMEOUT        => 20,
+        CURLOPT_HTTPHEADER     => [
+            'User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+            'Origin: https://wunderground.com',
+            'Referer: https://wunderground.com',
+        ],
+    ]);
 
-        foreach ($blocco as [$x, $y]) {
-            $url = 'https://api.' . 'weather.com' . '/v2/vector-api/products/614/features?'
-                 . 'time=' . $tStartMs . '-' . $tEndMs . ':5'
-                 . '&x=' . $x
-                 . '&y=' . $y
-                 . '&lod=' . $lod
-                 . '&apiKey=' . WU_MAP_API_KEY
-                 . '&tile-size=512'
-                 . '&declutter=true';
+    $corpo = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
 
-            $ch = curl_init($url);
-            curl_setopt_array($ch, [
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_ENCODING       => '',
-                CURLOPT_TIMEOUT        => 20,
-                CURLOPT_HTTPHEADER     => [
-                    'User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-                    'Origin: https://wunderground.com',
-                    'Referer: https://wunderground.com',
-                ],
-            ]);
-            curl_multi_add_handle($mh, $ch);
-            $handles[] = $ch;
-        }
-
-        $running = null;
-        do {
-            curl_multi_exec($mh, $running);
-            curl_multi_select($mh);
-        } while ($running > 0);
-
-        foreach ($handles as $ch) {
-            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            $corpo = curl_multi_getcontent($ch);
-            if ($httpCode === 200 && $corpo !== false) {
-                $json = json_decode((string) $corpo, true);
-                if (is_array($json['features'] ?? null)) {
-                    foreach ($json['features'] as $f) {
-                        $tutteLeFeatures[] = $f;
-                    }
-                }
-            }
-            curl_multi_remove_handle($mh, $ch);
-            curl_close($ch);
-        }
-
-        curl_multi_close($mh);
+    if ($corpo === false || $httpCode !== 200) {
+        return [];
     }
 
-    return $tutteLeFeatures;
+    $json = json_decode((string) $corpo, true);
+    return is_array($json['features'] ?? null) ? $json['features'] : [];
 }
 
 function gradiInDirezione(mixed $gradi): ?string
@@ -84,31 +58,36 @@ try {
 
     // Griglia estesa (Basilicata + Puglia + Campania + Calabria settentrionale)
     $tasselli = [];
-    for ($x = 1108; $x <= 1125; $x++) {
-        for ($y = 763; $y <= 780; $y++) {
+    for ($x = 1110; $x <= 1122; $x++) {
+        for ($y = 766; $y <= 777; $y++) {
             $tasselli[] = [$x, $y];
         }
     }
 
     $miglioriPerStazione = [];
-    $features = scaricaGrigliaWu($tasselli, 12, $tStartMs, $tEndMs);
 
-    foreach ($features as $f) {
-        $id    = trim((string) ($f['id'] ?? ''));
-        $props = $f['properties'] ?? [];
+    foreach ($tasselli as [$x, $y]) {
+        $features = scaricaTasselloWu($x, $y, 12, $tStartMs, $tEndMs);
 
-        if ($id === '' || ($props['type'] ?? '') !== 'PWS') {
-            continue;
+        foreach ($features as $f) {
+            $id    = trim((string) ($f['id'] ?? ''));
+            $props = $f['properties'] ?? [];
+
+            if ($id === '' || ($props['type'] ?? '') !== 'PWS') {
+                continue;
+            }
+
+            $validTime = (int) ($props['validTime'] ?? 0);
+
+            if (!isset($miglioriPerStazione[$id]) || $validTime > $miglioriPerStazione[$id]['validTime']) {
+                $miglioriPerStazione[$id] = [
+                    'validTime' => $validTime,
+                    'feature'   => $f,
+                ];
+            }
         }
 
-        $validTime = (int) ($props['validTime'] ?? 0);
-
-        if (!isset($miglioriPerStazione[$id]) || $validTime > $miglioriPerStazione[$id]['validTime']) {
-            $miglioriPerStazione[$id] = [
-                'validTime' => $validTime,
-                'feature'   => $f,
-            ];
-        }
+        usleep(80000); // 0.08 secondi di pausa per evitare il rate-limit di Akamai
     }
 
     $dati = [];
