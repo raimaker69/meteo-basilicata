@@ -2,12 +2,13 @@ name: Aggiorna Dati Ecowitt
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '4-59/15 * * * *'
   workflow_dispatch:
 
 jobs:
   test-ecowitt:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
