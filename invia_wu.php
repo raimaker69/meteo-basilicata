@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const DESTINAZIONE_URL = 'https://retestazionimeteo' . '.altervista.org/wu_mappa/ricevi_wu.php';
+const DESTINAZIONE_URL = 'https://retestazionimeteo' . '.altervista.org/wu_basilicata/ricevi_wu.php';
 const API_SECRET       = 'CambiaQuestaChiaveSegreta2026!';
 const WU_MAP_API_KEY   = 'f6d2efe5720d47ea92efe5720df7eaa8';
 
