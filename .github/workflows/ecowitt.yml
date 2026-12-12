@@ -25,10 +25,8 @@ jobs:
           php-version: '8.4'
           extensions: curl, mbstring
 
- - name: Esegui invia_ecowitt.php
+      - name: Esegui invia_ecowitt.php
         env:
           ECOWITT_USER: ${{ secrets.ECOWITT_USER }}
           ECOWITT_PASS: ${{ secrets.ECOWITT_PASS }}
         run: php invia_ecowitt.php
-
-
