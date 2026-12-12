@@ -51,20 +51,20 @@ function gradiInDirezione(mixed $gradi): ?string
 }
 
 try {
-    // Finestra temporale ultimi 15 minuti arrotondata ai 5 minuti (in millisecondi)
+        // Finestra temporale allineata al quarto d'ora (900 secondi = 15 minuti), come nel browser
     $nowSec   = time();
-    $tEndSec  = (int) (floor($nowSec / 300) * 300);
+    $tEndSec  = (int) (floor($nowSec / 900) * 900);
     $tStartMs = ($tEndSec - 900) * 1000;
     $tEndMs   = $tEndSec * 1000;
 
-    // 6 tasselli a lod=11 che coprono tutta la Basilicata (da Potenza/Vulture a Matera/Costa Ionica/Pollino)
+    // 6 tasselli a lod=11 centrati su 1118, 772 (tutta la Basilicata e confini)
     $tasselli = array(
-        array(557, 385),
-        array(558, 385),
-        array(559, 385),
-        array(557, 386),
-        array(558, 386),
-        array(559, 386),
+        array(1116, 771),
+        array(1117, 771),
+        array(1118, 771),
+        array(1116, 772),
+        array(1117, 772),
+        array(1118, 772),
     );
 
     $miglioriPerStazione = [];
