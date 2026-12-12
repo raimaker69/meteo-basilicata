@@ -1,0 +1,22 @@
+name: Aggiorna Meteo Wunderground
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+jobs:
+  aggiorna_wu:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scarica repository
+        uses: actions/checkout@v4
+
+      - name: Configura PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: curl, mbstring
+
+      - name: Esegui invia_wu.php
+        run: php invia_wu.php
