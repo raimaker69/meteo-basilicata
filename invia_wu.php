@@ -57,14 +57,14 @@ try {
     $tStartMs = ($tEndSec - 900) * 1000;
     $tEndMs   = $tEndSec * 1000;
 
-    // 6 tasselli a lod=11 che coprono tutta la Basilicata e confini
+    // 6 tasselli a lod=11 che coprono tutta la Basilicata (da Potenza/Vulture a Matera/Costa Ionica/Pollino)
     $tasselli = array(
-        array(1111, 769),
-        array(1112, 769),
-        array(1113, 769),
-        array(1111, 770),
-        array(1112, 770),
-        array(1113, 770),
+        array(557, 385),
+        array(558, 385),
+        array(559, 385),
+        array(557, 386),
+        array(558, 386),
+        array(559, 386),
     );
 
     $miglioriPerStazione = [];
