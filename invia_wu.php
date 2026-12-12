@@ -7,14 +7,14 @@ const WU_MAP_API_KEY   = 'f6d2efe5720d47ea92efe5720df7eaa8';
 
 function scaricaTasselloWu(int $x, int $y, int $lod, int $tStartMs, int $tEndMs): array
 {
-    $url = 'https://api.weather.com' . '/v2/vector-api/products/614/features?'
+    $url = 'https://weather.com' . '/v2/vector-api/products/614/features?'
          . 'time=' . $tStartMs . '-' . $tEndMs . ':5'
          . '&x=' . $x
          . '&y=' . $y
          . '&lod=' . $lod
          . '&apiKey=' . WU_MAP_API_KEY
          . '&tile-size=512'
-         . '&declutter=false';
+         . '&declutter=true';
 
     $ch = curl_init($url);
     curl_setopt_array($ch, [
@@ -23,16 +23,14 @@ function scaricaTasselloWu(int $x, int $y, int $lod, int $tStartMs, int $tEndMs)
         CURLOPT_TIMEOUT        => 20,
         CURLOPT_HTTPHEADER     => [
             'User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-            'Origin: https://www.wunderground.com',
-            'Referer: https://www.wunderground.com/',
+            'Origin: https://wunderground.com',
+            'Referer: https://wunderground.com',
         ],
     ]);
 
-   $corpo = curl_exec($ch);
+    $corpo = curl_exec($ch);
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
-
-    echo "URL: $url | HTTP: $httpCode | Body: " . substr((string)$corpo, 0, 150) . "\n";
 
     if ($corpo === false || $httpCode !== 200) {
         return [];
@@ -59,7 +57,7 @@ try {
     $tStartMs  = $tStartSec * 1000;
     $tEndMs    = ($tStartSec + 900) * 1000;
 
-    // 6 tasselli a lod=11 centrati su 1118, 772 (tutta la Basilicata e confini)
+    // 6 tasselli a lod=12 centrati su 1118, 772 (tutta la Basilicata e confini)
     $tasselli = array(
         array(1116, 771),
         array(1117, 771),
@@ -72,7 +70,7 @@ try {
     $miglioriPerStazione = [];
 
     foreach ($tasselli as [$x, $y]) {
-        $features = scaricaTasselloWu($x, $y, 11, $tStartMs, $tEndMs);
+        $features = scaricaTasselloWu($x, $y, 12, $tStartMs, $tEndMs);
 
         foreach ($features as $f) {
             $id    = trim((string) ($f['id'] ?? ''));
