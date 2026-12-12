@@ -51,11 +51,11 @@ function gradiInDirezione(mixed $gradi): ?string
 }
 
 try {
-        // Finestra temporale allineata al quarto d'ora (900 secondi = 15 minuti), come nel browser
-    $nowSec   = time();
-    $tEndSec  = (int) (ceil($nowSec / 900) * 900);
-    $tStartMs = ($tEndSec - 900) * 1000;
-    $tEndMs   = $tEndSec * 1000;
+    // Finestra temporale esatta del quarto d'ora corrente (es. 12:00 -> 12:15 UTC)
+    $nowSec    = time();
+    $tStartSec = (int) (floor($nowSec / 900) * 900);
+    $tStartMs  = $tStartSec * 1000;
+    $tEndMs    = ($tStartSec + 900) * 1000;
 
     // 6 tasselli a lod=11 centrati su 1118, 772 (tutta la Basilicata e confini)
     $tasselli = array(
