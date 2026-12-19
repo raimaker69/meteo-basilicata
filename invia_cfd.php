@@ -1,139 +1,3 @@
-<?php
-declare(strict_types=1);
-
-date_default_timezone_set('Europe/Rome');
-
-const DESTINAZIONE_URL = 'https://retestazionimeteo' . '.altervista.org/cfd_basilicata/ricevi_cfd.php';
-const API_SECRET       = 'CambiaQuestaChiaveSegreta2026!';
-const MAX_ETA_SECONDI  = 7200; // Scarta dati più vecchi di 2 ore (7200 secondi)
-
-$baseCfd = 'https://centrofunzionale' . '.regione.basilicata.it/it/sensoriTempoReale.php';
-$urls = [
-    'T'  => $baseCfd . '?st=T&defer=1',
-    'UR' => $baseCfd . '?st=UR&defer=1',
-    'VV' => $baseCfd . '?st=VV&defer=1',
-    'P'  => $baseCfd . '?st=P&defer=1',
-    'I'  => $baseCfd . '?st=I&defer=1',
-];
-
-function scaricaComeChrome(string $url): string
-{
-    $ultimoErrore = 'Errore sconosciuto';
-    $binari = ['curl_chrome116', 'curl_chrome110', 'curl_chrome104', 'curl-impersonate-chrome', 'curl'];
-    $eseguibile = 'curl';
-
-    foreach ($binari as $bin) {
-        $check = trim((string) shell_exec("command -v $bin 2>/dev/null"));
-        if ($check !== '') {
-            $eseguibile = $check;
-            break;
-        }
-    }
-
-for ($tentativo = 1; $tentativo <
-    }
-
-    throw new RuntimeException("Download fallito per $url ($ultimoErrore)");
-}
-
-function estraiDatiDaJs(string $js): array
-{
-    $markers = [];
-    if (preg_match_all("/L\.marker\(\s*\[\s*([0-9.-]+)\s*,\s*([0-9.-]+)\s*\].*?bindPopup\(\s*'([^']+)'/s", $js, $matches, PREG_SET_ORDER)) {
-        foreach ($matches as $match) {
-            $nomeStazione = trim(strip_tags(str_replace("\\'", "'", $match[3])));
-            $markers[$nomeStazione] = [
-                'lat' => (float) $match[1],
-                'lon' => (float) $match[2],
-            ];
-        }
-    }
-
-    $htmlCompleto = '';
-    if (preg_match_all("/\\$\\('#rilevazioni-body'\\)\\.append\\('(.*?)'\\);/s", $js, $appends)) {
-        foreach ($appends[1] as $frammento) {
-            $htmlCompleto .= str_replace("\\'", "'", $frammento);
-        }
-    }
-
-    if ($htmlCompleto === '') {
-        return ['markers' => $markers, 'righe' => []];
-    }
-
-    $dom = new DOMDocument();
-    libxml_use_internal_errors(true);
-    $dom->loadHTML('<?xml encoding="UTF-8"><table><tbody>' . $htmlCompleto . '</tbody></table>');
-    libxml_clear_errors();
-
-    $righe = [];
-    foreach ($dom->getElementsByTagName('tr') as $tr) {
-        $celle = [];
-        foreach ($tr->getElementsByTagName('td') as $td) {
-            $celle[] = trim(preg_replace('/\s+/', ' ', $td->textContent));
-        }
-        if (count($celle) >= 5) {
-            $righe[] = array_slice($celle, 0, 5);
-        }
-    }
-
-    return ['markers' => $markers, 'righe' => $righe];
-}
-
-function isDatoRecente(string $oraStr, int $maxEtaSecondi = MAX_ETA_SECONDI): bool
-{
-    $oraStr = trim($oraStr);
-    if ($oraStr === '' || $oraStr === '-') {
-        return false;
-    }
-
-    // Se contiene '/', è sicuramente di un giorno precedente
-    if (str_contains($oraStr, '/')) {
-        return false;
-    }
-
-    // Verifica formato HH:MM
-    if (!preg_match('/^(\d{1,2}):(\d{2})$/', $oraStr, $m)) {
-        return false;
-    }
-
-    $adesso = new DateTimeImmutable('now');
-    $datoDt = $adesso->setTime((int) $m[1], (int) $m[2], 0);
-
-    // Gestione cambio mezzanotte (es. adesso sono le 00:15 e il dato è delle 23:45)
-    if ($datoDt->getTimestamp() > $adesso->getTimestamp() + 900) {
-        $datoDt = $datoDt->modify('-1 day');
-    }
-
-    $differenza = $adesso->getTimestamp() - $datoDt->getTimestamp();
-    return $differenza >= -900 && $differenza <= $maxEtaSecondi;
-}
-
-function pulisciNum(string $v): ?float
-{
-    if ($v === '' || $v === '-') {
-        return null;
-    }
-    return preg_match('/-?\d+(?:[.,]\d+)?/', $v, $m) ? (float) str_replace(',', '.', $m[0]) : null;
-}
-
-function gradiInDirezione(string $v): ?string
-{
-    $v = trim($v);
-    if ($v === '' || $v === '-') {
-        return null;
-    }
-    if (preg_match('/^[NESW]{1,3}$/i', $v)) {
-        return strtoupper($v);
-    }
-    $gradi = pulisciNum($v);
-    if ($gradi === null) {
-        return $v;
-    }
-    $punti = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
-    $indice = (int) round((fmod($gradi, 360.0) + 360.0) / 22.5) % 16;
-    return $punti[$indice];
-}
-
 try {
     $dati = [];
     $avvisi = [];
@@ -242,19 +106,20 @@ try {
         $avvisi[] = 'I: ' . $e->getMessage();
     }
 
-    if (empty($dati)) {
-        throw new RuntimeException('Nessuna rilevazione estratta. Dettagli: ' . implode(' | ', $avvisi));
-    }
-
-    // 6. SPEDISCE IL JSON AD ALTERVISTA (con 2 tentativi)
-	    $dati = array_filter($dati, static function (array $s): bool {
+    // Scarta stazioni che hanno tutti i sensori fermi/null
+    $dati = array_filter($dati, static function (array $s): bool {
         return $s['T'] !== null
             || $s['UR'] !== null
             || $s['WIND'] !== null
             || $s['RAIN'] !== null
             || $s['IDRO'] !== null;
     });
-	
+
+    if (empty($dati)) {
+        throw new RuntimeException('Nessuna rilevazione recente estratta. Dettagli: ' . implode(' | ', $avvisi));
+    }
+
+    // 6. SPEDISCE IL JSON AD ALTERVISTA (con 2 tentativi)
     $payloadJson = json_encode(['dati' => $dati], JSON_UNESCAPED_UNICODE);
     $risposta = false;
     $ultimoErrPost = '';
