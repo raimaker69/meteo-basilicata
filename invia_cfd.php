@@ -5,7 +5,7 @@ date_default_timezone_set('Europe/Rome');
 
 const DESTINAZIONE_URL = 'https://retestazionimeteo' . '.altervista.org/cfd_basilicata/ricevi_cfd.php';
 const API_SECRET       = 'CambiaQuestaChiaveSegreta2026!';
-const MAX_ETA_SECONDI  = 7200; // Scarta dati più vecchi di 2 ore (7200 secondi)
+const MAX_ETA_SECONDI  = 7200; // Scarta dati più vecchi di 2 ore
 
 $baseCfd = 'https://centrofunzionale' . '.regione.basilicata.it/it/sensoriTempoReale.php';
 $urls = [
@@ -30,8 +30,8 @@ function scaricaComeChrome(string $url): string
         }
     }
 
-    for ($tentativo = 1; $tentativo <= 3; $tentativo++) {
-        $cmd = escapeshellcmd($eseguibile) . ' -sS -L --compressed --max-time 30 '
+    for ($tentativo = 1; $tentativo <= 2; $tentativo++) {
+        $cmd = escapeshellcmd($eseguibile) . ' -sS -L --compressed --connect-timeout 8 --max-time 15 '
              . '-H ' . escapeshellarg('Referer: https://regione.basilicata.it') . ' '
              . escapeshellarg($url) . ' 2>&1';
 
@@ -45,8 +45,8 @@ function scaricaComeChrome(string $url): string
         }
 
         $ultimoErrore = "Exit $codice - " . substr($corpo, 0, 150);
-        if ($tentativo < 3) {
-            sleep(2);
+        if ($tentativo < 2) {
+            sleep(1);
         }
     }
 
@@ -99,16 +99,10 @@ function estraiDatiDaJs(string $js): array
 function isDatoRecente(string $oraStr, int $maxEtaSecondi = MAX_ETA_SECONDI): bool
 {
     $oraStr = trim($oraStr);
-    if ($oraStr === '' || $oraStr === '-') {
+    if ($oraStr === '' || $oraStr === '-' || str_contains($oraStr, '/')) {
         return false;
     }
 
-    // Se contiene '/', è sicuramente di un giorno precedente
-    if (str_contains($oraStr, '/')) {
-        return false;
-    }
-
-    // Verifica formato HH:MM
     if (!preg_match('/^(\d{1,2}):(\d{2})$/', $oraStr, $m)) {
         return false;
     }
@@ -116,7 +110,6 @@ function isDatoRecente(string $oraStr, int $maxEtaSecondi = MAX_ETA_SECONDI): bo
     $adesso = new DateTimeImmutable('now');
     $datoDt = $adesso->setTime((int) $m[1], (int) $m[2], 0);
 
-    // Gestione cambio mezzanotte (es. adesso sono le 00:15 e il dato è delle 23:45)
     if ($datoDt->getTimestamp() > $adesso->getTimestamp() + 900) {
         $datoDt = $datoDt->modify('-1 day');
     }
@@ -161,12 +154,6 @@ try {
                 'nome'     => $staz,
                 'stazione' => $staz,
                 'bacino'   => $bacino,
-                'T'        => null,
-                'UR'       => null,
-                'WIND'     => null,
-                'WIND_DIR' => null,
-                'RAIN'     => null,
-                'IDRO'     => null,
             ];
             if (isset($markers[$staz])) {
                 $dati[$staz]['lat'] = $markers[$staz]['lat'];
@@ -177,10 +164,11 @@ try {
 
     // 1. TEMPERATURE (st=T)
     try {
+        echo "[" . date('H:i:s') . "] Scarico T...\n";
         $resT = estraiDatiDaJs(scaricaComeChrome($urls['T']));
         foreach ($resT['righe'] as [$staz, $bac, $sens, $val, $ora]) {
-            $inizializza($staz, $bac, $resT['markers']);
             if ($val === '-' || !isDatoRecente($ora)) continue;
+            $inizializza($staz, $bac, $resT['markers']);
             if (stripos($sens, 'Temperatura') !== false) {
                 $dati[$staz]['T'] = pulisciNum($val);
                 $dati[$staz]['ora_dato'] = $ora;
@@ -192,10 +180,11 @@ try {
 
     // 2. UMIDITA RELATIVA (st=UR)
     try {
+        echo "[" . date('H:i:s') . "] Scarico UR...\n";
         $resUR = estraiDatiDaJs(scaricaComeChrome($urls['UR']));
         foreach ($resUR['righe'] as [$staz, $bac, $sens, $val, $ora]) {
-            $inizializza($staz, $bac, $resUR['markers']);
             if ($val === '-' || !isDatoRecente($ora)) continue;
+            $inizializza($staz, $bac, $resUR['markers']);
             if (stripos($sens, 'Umidit') !== false) {
                 $dati[$staz]['UR'] = pulisciNum($val);
                 $dati[$staz]['ora_dato'] ??= $ora;
@@ -207,10 +196,11 @@ try {
 
     // 3. VENTO (st=VV)
     try {
+        echo "[" . date('H:i:s') . "] Scarico VV...\n";
         $resVV = estraiDatiDaJs(scaricaComeChrome($urls['VV']));
         foreach ($resVV['righe'] as [$staz, $bac, $sens, $val, $ora]) {
-            $inizializza($staz, $bac, $resVV['markers']);
             if ($val === '-' || !isDatoRecente($ora)) continue;
+            $inizializza($staz, $bac, $resVV['markers']);
             if (stripos($sens, 'Velocit') !== false || stripos($sens, 'Intensit') !== false) {
                 $dati[$staz]['WIND'] = pulisciNum($val);
                 $dati[$staz]['ora_dato'] ??= $ora;
@@ -225,10 +215,11 @@ try {
 
     // 4. PRECIPITAZIONI (st=P)
     try {
+        echo "[" . date('H:i:s') . "] Scarico P...\n";
         $resP = estraiDatiDaJs(scaricaComeChrome($urls['P']));
         foreach ($resP['righe'] as [$staz, $bac, $sens, $val, $ora]) {
-            $inizializza($staz, $bac, $resP['markers']);
             if ($val === '-' || !isDatoRecente($ora)) continue;
+            $inizializza($staz, $bac, $resP['markers']);
             if (stripos($sens, 'cumulat') !== false) {
                 $dati[$staz]['RAIN'] = pulisciNum($val);
                 $dati[$staz]['RAIN_TIPO'] = '24h';
@@ -246,10 +237,11 @@ try {
 
     // 5. IDROMETRIA (st=I)
     try {
+        echo "[" . date('H:i:s') . "] Scarico I...\n";
         $resI = estraiDatiDaJs(scaricaComeChrome($urls['I']));
         foreach ($resI['righe'] as [$staz, $bac, $sens, $val, $ora]) {
-            $inizializza($staz, $bac, $resI['markers']);
             if ($val === '-' || !isDatoRecente($ora)) continue;
+            $inizializza($staz, $bac, $resI['markers']);
             if (stripos($sens, 'Livello') !== false || stripos($sens, 'Idro') !== false || stripos($sens, 'Altezza') !== false) {
                 $dati[$staz]['IDRO'] = pulisciNum($val);
                 $dati[$staz]['ora_dato'] ??= $ora;
@@ -264,6 +256,7 @@ try {
     }
 
     // 6. SPEDISCE IL JSON AD ALTERVISTA (con 2 tentativi)
+    echo "[" . date('H:i:s') . "] Invio ad Altervista (" . count($dati) . " stazioni)...\n";
     $payloadJson = json_encode(['dati' => $dati], JSON_UNESCAPED_UNICODE);
     $risposta = false;
     $ultimoErrPost = '';
@@ -278,7 +271,7 @@ try {
                 'Content-Type: application/json',
                 'X-API-KEY: ' . API_SECRET,
             ],
-            CURLOPT_TIMEOUT        => 30,
+            CURLOPT_TIMEOUT        => 20,
         ]);
         $risposta = curl_exec($ch);
         if ($risposta !== false) {
@@ -287,7 +280,7 @@ try {
         }
         $ultimoErrPost = curl_error($ch);
         curl_close($ch);
-        if ($t < 2) sleep(2);
+        if ($t < 2) sleep(1);
     }
 
     if ($risposta === false) {
