@@ -1,8 +1,11 @@
 <?php
 declare(strict_types=1);
 
+date_default_timezone_set('Europe/Rome');
+
 const DESTINAZIONE_URL = 'https://retestazionimeteo' . '.altervista.org/cfd_basilicata/ricevi_cfd.php';
 const API_SECRET       = 'CambiaQuestaChiaveSegreta2026!';
+const MAX_ETA_SECONDI  = 7200; // Scarta dati più vecchi di 2 ore (7200 secondi)
 
 $baseCfd = 'https://centrofunzionale' . '.regione.basilicata.it/it/sensoriTempoReale.php';
 $urls = [
@@ -93,6 +96,35 @@ function estraiDatiDaJs(string $js): array
     return ['markers' => $markers, 'righe' => $righe];
 }
 
+function isDatoRecente(string $oraStr, int $maxEtaSecondi = MAX_ETA_SECONDI): bool
+{
+    $oraStr = trim($oraStr);
+    if ($oraStr === '' || $oraStr === '-') {
+        return false;
+    }
+
+    // Se contiene '/', è sicuramente di un giorno precedente
+    if (str_contains($oraStr, '/')) {
+        return false;
+    }
+
+    // Verifica formato HH:MM
+    if (!preg_match('/^(\d{1,2}):(\d{2})$/', $oraStr, $m)) {
+        return false;
+    }
+
+    $adesso = new DateTimeImmutable('now');
+    $datoDt = $adesso->setTime((int) $m[1], (int) $m[2], 0);
+
+    // Gestione cambio mezzanotte (es. adesso sono le 00:15 e il dato è delle 23:45)
+    if ($datoDt->getTimestamp() > $adesso->getTimestamp() + 900) {
+        $datoDt = $datoDt->modify('-1 day');
+    }
+
+    $differenza = $adesso->getTimestamp() - $datoDt->getTimestamp();
+    return $differenza >= -900 && $differenza <= $maxEtaSecondi;
+}
+
 function pulisciNum(string $v): ?float
 {
     if ($v === '' || $v === '-') {
@@ -129,6 +161,12 @@ try {
                 'nome'     => $staz,
                 'stazione' => $staz,
                 'bacino'   => $bacino,
+                'T'        => null,
+                'UR'       => null,
+                'WIND'     => null,
+                'WIND_DIR' => null,
+                'RAIN'     => null,
+                'IDRO'     => null,
             ];
             if (isset($markers[$staz])) {
                 $dati[$staz]['lat'] = $markers[$staz]['lat'];
@@ -141,8 +179,8 @@ try {
     try {
         $resT = estraiDatiDaJs(scaricaComeChrome($urls['T']));
         foreach ($resT['righe'] as [$staz, $bac, $sens, $val, $ora]) {
-            if (str_contains($ora, '/') || $val === '-') continue;
             $inizializza($staz, $bac, $resT['markers']);
+            if ($val === '-' || !isDatoRecente($ora)) continue;
             if (stripos($sens, 'Temperatura') !== false) {
                 $dati[$staz]['T'] = pulisciNum($val);
                 $dati[$staz]['ora_dato'] = $ora;
@@ -156,8 +194,8 @@ try {
     try {
         $resUR = estraiDatiDaJs(scaricaComeChrome($urls['UR']));
         foreach ($resUR['righe'] as [$staz, $bac, $sens, $val, $ora]) {
-            if (str_contains($ora, '/') || $val === '-') continue;
             $inizializza($staz, $bac, $resUR['markers']);
+            if ($val === '-' || !isDatoRecente($ora)) continue;
             if (stripos($sens, 'Umidit') !== false) {
                 $dati[$staz]['UR'] = pulisciNum($val);
                 $dati[$staz]['ora_dato'] ??= $ora;
@@ -171,8 +209,8 @@ try {
     try {
         $resVV = estraiDatiDaJs(scaricaComeChrome($urls['VV']));
         foreach ($resVV['righe'] as [$staz, $bac, $sens, $val, $ora]) {
-            if (str_contains($ora, '/') || $val === '-') continue;
             $inizializza($staz, $bac, $resVV['markers']);
+            if ($val === '-' || !isDatoRecente($ora)) continue;
             if (stripos($sens, 'Velocit') !== false || stripos($sens, 'Intensit') !== false) {
                 $dati[$staz]['WIND'] = pulisciNum($val);
                 $dati[$staz]['ora_dato'] ??= $ora;
@@ -185,12 +223,12 @@ try {
         $avvisi[] = 'VV: ' . $e->getMessage();
     }
 
-    // 4. PRECIPITAZIONI (st=P) - Cumulata mobile 24h (priorita a Precipitazioni cumulate per freq. 15 min)
+    // 4. PRECIPITAZIONI (st=P)
     try {
         $resP = estraiDatiDaJs(scaricaComeChrome($urls['P']));
         foreach ($resP['righe'] as [$staz, $bac, $sens, $val, $ora]) {
-            if (str_contains($ora, '/') || $val === '-') continue;
             $inizializza($staz, $bac, $resP['markers']);
+            if ($val === '-' || !isDatoRecente($ora)) continue;
             if (stripos($sens, 'cumulat') !== false) {
                 $dati[$staz]['RAIN'] = pulisciNum($val);
                 $dati[$staz]['RAIN_TIPO'] = '24h';
@@ -210,8 +248,8 @@ try {
     try {
         $resI = estraiDatiDaJs(scaricaComeChrome($urls['I']));
         foreach ($resI['righe'] as [$staz, $bac, $sens, $val, $ora]) {
-            if (str_contains($ora, '/') || $val === '-') continue;
             $inizializza($staz, $bac, $resI['markers']);
+            if ($val === '-' || !isDatoRecente($ora)) continue;
             if (stripos($sens, 'Livello') !== false || stripos($sens, 'Idro') !== false || stripos($sens, 'Altezza') !== false) {
                 $dati[$staz]['IDRO'] = pulisciNum($val);
                 $dati[$staz]['ora_dato'] ??= $ora;
